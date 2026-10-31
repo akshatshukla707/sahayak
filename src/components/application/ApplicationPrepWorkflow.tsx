@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { Scheme, CitizenProfile } from "@/lib/db/models";
 import { useI18n } from "@/lib/i18n";
 import { FieldReviewTable } from "./FieldReviewTable";
+import { OfficialPortalModal } from "@/components/scheme/OfficialPortalModal";
 import { getPortalAdapter } from "@/lib/portal_adapters";
 import { FieldMapping } from "@/lib/portal_adapters/adapterInterface";
 import {
@@ -162,14 +163,21 @@ export function ApplicationPrepWorkflow({ scheme, profile }: ApplicationPrepWork
         </div>
       </div>
 
-      {/* Action CTA */}
-      <div className="flex justify-end pt-2">
+      {/* Action CTA: Sandbox vs Official Portal */}
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
+        <OfficialPortalModal
+          schemeName={scheme.nameEn}
+          officialApplicationUrl={scheme.officialApplicationUrl}
+          officialInfoUrl={scheme.officialInfoUrl}
+          departmentName={scheme.jurisdictionCode === "CENTRAL" ? "Central Ministry" : `${scheme.jurisdictionCode} State Department`}
+        />
+
         <button
           onClick={handleLaunchMockPortal}
           disabled={!citizenConsentChecked}
-          className="flex items-center space-x-2 px-6 py-3 rounded-xl font-bold text-sm bg-gradient-to-r from-sky-600 to-teal-600 hover:from-sky-500 hover:to-teal-500 disabled:opacity-50 text-white shadow-md shadow-sky-500/20 transition-all"
+          className="w-full sm:w-auto flex items-center justify-center space-x-2 px-6 py-3 rounded-xl font-bold text-xs bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 disabled:opacity-50 transition-all border border-slate-200 dark:border-slate-700"
         >
-          <span>{t.prep.openMockPortal}</span>
+          <span>{t.prep.openMockPortal} (Demo Sandbox)</span>
           <ArrowRight className="w-4 h-4" />
         </button>
       </div>

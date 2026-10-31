@@ -836,15 +836,65 @@ class SahayakStore {
   }
 
   public getScheme(id: string): Scheme | undefined {
-    return this.data.schemes[id];
+    if (!id) return undefined;
+    // 1. Direct key match
+    if (this.data.schemes[id]) return this.data.schemes[id];
+
+    // 2. Case-insensitive key match
+    const lowerId = id.toLowerCase().trim();
+    const schemesList = Object.values(this.data.schemes);
+    const directCaseMatch = schemesList.find((s) => s.id.toLowerCase() === lowerId);
+    if (directCaseMatch) return directCaseMatch;
+
+    // 3. Slug & prefix-normalized match
+    const normalize = (str: string) =>
+      str
+        .toLowerCase()
+        .trim()
+        .replace(/^scheme_/, "")
+        .replace(/^central_/, "")
+        .replace(/^mp_/, "")
+        .replace(/^central-/, "")
+        .replace(/^mp-/, "")
+        .replace(/[-_\s]+/g, "");
+
+    const cleanQuery = normalize(lowerId);
+
+    const slugMatch = schemesList.find((s) => {
+      const cleanId = normalize(s.id);
+      if (cleanId === cleanQuery) return true;
+
+      // Handle common acronyms and aliases
+      if (cleanQuery === "pmfby" && cleanId.includes("pmfasalbima")) return true;
+      if (
+        (cleanQuery === "abpmjay" || cleanQuery === "pmjay") &&
+        (cleanId.includes("pmjay") || cleanId.includes("abpmjay"))
+      ) {
+        return true;
+      }
+      if (cleanQuery === "pmkisan" && cleanId.includes("pmkisan")) return true;
+      if (cleanQuery === "ladlibehna" && cleanId.includes("ladlibehna")) return true;
+
+      return false;
+    });
+
+    return slugMatch;
   }
 
   public getRuleVersion(id: string): SchemeRuleVersion | undefined {
-    return this.data.ruleVersions[id];
+    if (!id) return undefined;
+    if (this.data.ruleVersions[id]) return this.data.ruleVersions[id];
+    // Case-insensitive fallback
+    const lower = id.toLowerCase().trim();
+    return Object.values(this.data.ruleVersions).find((r) => r.id.toLowerCase() === lower);
   }
 
   public getSchemeSources(schemeId: string): SchemeSource[] {
-    return Object.values(this.data.sources).filter((s) => s.schemeId === schemeId && s.active);
+    const scheme = this.getScheme(schemeId);
+    const targetId = scheme ? scheme.id : schemeId;
+    return Object.values(this.data.sources).filter(
+      (s) => (s.schemeId === schemeId || s.schemeId === targetId) && s.active
+    );
   }
 
   // --- Assessments ---

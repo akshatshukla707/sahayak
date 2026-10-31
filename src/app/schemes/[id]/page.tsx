@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth/authContext";
 import { ConditionResultView } from "@/components/scheme/ConditionResultView";
 import { EligibilityBadge } from "@/components/scheme/EligibilityBadge";
 import { ChecklistExporter } from "@/components/scheme/ChecklistExporter";
+import { OfficialPortalModal } from "@/components/scheme/OfficialPortalModal";
 import {
   ArrowLeft,
   Building,
@@ -138,7 +139,15 @@ export default function SchemeDetailPage() {
 
         {/* Action CTAs */}
         <div className="pt-2 flex flex-wrap gap-3 items-center justify-between">
-          <ChecklistExporter scheme={scheme} />
+          <div className="flex flex-wrap items-center gap-2">
+            <ChecklistExporter scheme={scheme} />
+            <OfficialPortalModal
+              schemeName={title}
+              officialApplicationUrl={scheme.officialApplicationUrl}
+              officialInfoUrl={scheme.officialInfoUrl}
+              departmentName={scheme.jurisdictionType === "central" ? "Central Ministry" : `${scheme.jurisdictionCode} State Department`}
+            />
+          </div>
 
           <div className="flex items-center space-x-2">
             <Link
