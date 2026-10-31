@@ -1,10 +1,11 @@
+
 {
   "name": "sahayak",
   "version": "1.0.0",
   "description": "SAHAYAK - Advanced Multilingual Citizen Scheme Discovery & Application Assistant",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "next dev --webpack",
+    "build": "next build --webpack",
     "start": "next start",
     "test": "node --test tests/*.test.js"
   },
@@ -15,7 +16,7 @@
     "clsx": "^2.1.1",
     "jspdf": "^4.2.1",
     "lucide-react": "^1.66.0",
-    "next": "^14.2.18",
+    "next": "^16.4.3",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "tailwind-merge": "^3.7.0",

@@ -6,6 +6,7 @@ import { AuthProvider } from "@/lib/auth/authContext";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { SharedDeviceBanner } from "@/components/layout/SharedDeviceBanner";
+import { NotificationBar } from "@/components/layout/NotificationBar";
 
 export const metadata: Metadata = {
   title: "SAHAYAK | Multilingual Citizen Scheme Discovery & Application Assistant",
@@ -24,6 +25,7 @@ export default function RootLayout({
         <ThemeProvider>
           <I18nProvider>
             <AuthProvider>
+              <NotificationBar />
               <SharedDeviceBanner />
               <Navbar />
               <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">

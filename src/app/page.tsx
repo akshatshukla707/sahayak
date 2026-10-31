@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth/authContext";
+import { HeroAssistant } from "@/components/assistant/HeroAssistant";
 import {
   Sparkles,
   Compass,
@@ -152,6 +153,11 @@ export default function LandingPage() {
             : "Discover 100+ verified Central & Madhya Pradesh welfare schemes, decode eligibility in simple language, securely manage documents, and prepare applications with transparent AI guidance."}
         </p>
 
+        {/* Primary Hero Conversational Assistant */}
+        <div className="pt-2">
+          <HeroAssistant />
+        </div>
+
         {/* Primary Action Buttons */}
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
           <Link
@@ -168,7 +174,7 @@ export default function LandingPage() {
             className="w-full sm:w-auto px-6 py-3.5 rounded-xl font-bold text-sm bg-white dark:bg-[#111827] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all flex items-center justify-center space-x-2 shadow-xs"
           >
             <BotMessageSquare className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-            <span>{language === "hi" ? "AI सहायक से पूछें" : "Ask AI Assistant"}</span>
+            <span>{language === "hi" ? "पूर्ण स्क्रीन AI चैट" : "Full Screen AI Chat"}</span>
           </Link>
 
           <button
@@ -195,9 +201,9 @@ export default function LandingPage() {
           </div>
 
           <div className="p-4 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-xs">
-            <span className="text-2xl font-extrabold text-amber-500">HI & EN</span>
-            <p className="text-[11px] text-slate-500 font-semibold mt-0.5">{language === "hi" ? "द्विभाषी व आवाज सुविधा" : "Bilingual & Voice"}</p>
-            <span className="text-[10px] text-slate-400">STT & TTS Audio Support</span>
+            <span className="text-2xl font-extrabold text-amber-500">HI &amp; EN</span>
+            <p className="text-[11px] text-slate-500 font-semibold mt-0.5">{language === "hi" ? "द्विभाषी व आवाज सुविधा" : "Bilingual &amp; Voice"}</p>
+            <span className="text-[10px] text-slate-400">STT &amp; TTS Audio Support</span>
           </div>
 
           <div className="p-4 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-xs">
@@ -208,69 +214,116 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* CHAPTER 2: The Citizen Friction vs SAHAYAK Solution */}
+      {/* CHAPTER 2: Dedicated Vision Section — Bridging the Gap */}
       <section className="max-w-6xl mx-auto px-4">
         <div className="p-8 sm:p-10 rounded-3xl bg-slate-50 dark:bg-[#0E1726] border border-slate-200 dark:border-slate-800 space-y-8">
-          <div className="text-center space-y-2 max-w-2xl mx-auto">
+          <div className="text-center space-y-2 max-w-3xl mx-auto">
+            <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-sky-100 dark:bg-sky-950 text-sky-700 dark:text-sky-300 text-[11px] font-bold">
+              <Sparkles className="w-3.5 h-3.5 text-sky-500" />
+              <span>{language === "hi" ? "हमारा संकल्प व दृष्टिकोण" : "Platform Vision & Philosophy"}</span>
+            </div>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-              {language === "hi" ? "नागरिकों की समस्या बनाम सहायक का समाधान" : "The Citizen Dilemma vs. SAHAYAK Solution"}
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
               {language === "hi"
-                ? "सरकारी लाभ पाने में सबसे बड़ी बाधा योजनाओं की कमी नहीं, बल्कि जानकारी की जटिलता है।"
-                : "Citizens miss out on welfare not because schemes don't exist, but because government circulars are scattered and complex."}
+                ? "नागरिकों और सरकारी लाभों के बीच की दूरी को पाटना"
+                : "Bridging the Gap Between Citizens and Government Benefits"}
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+              {language === "hi"
+                ? "भारत में कल्याणकारी योजनाओं की कमी नहीं है, कमी है उन योजनाओं तक पहुंचने के सरल व पारदर्शी माध्यम की। सहायक का उद्देश्य हर नागरिक को बिना किसी बिचौलिए या भाषाई अवरोध के उसके संवैधानिक अधिकारों से जोड़ना है।"
+                : "India does not suffer from a shortage of welfare schemes; the challenge lies in fragmented information, opaque statutory criteria, and digital anxiety. SAHAYAK provides a transparent, dignity-first bridge from discovery to successful application."}
             </p>
           </div>
 
+          {/* Strict 100% Bilingual Parity Comparison */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Citizen Friction */}
+            {/* The Traditional Friction */}
             <div className="p-6 rounded-2xl bg-rose-50/50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/50 space-y-4">
               <div className="flex items-center space-x-2 text-rose-600 dark:text-rose-400 font-bold text-sm">
-                <ShieldAlert className="w-5 h-5" />
-                <span>{language === "hi" ? "पारंपरिक चुनौतियां (Traditional Friction)" : "The Traditional Citizen Friction"}</span>
+                <ShieldAlert className="w-5 h-5 shrink-0" />
+                <span>
+                  {language === "hi"
+                    ? "पारंपरिक नागरिक चुनौतियां (Traditional Friction)"
+                    : "The Traditional Citizen Friction"}
+                </span>
               </div>
               <ul className="space-y-3 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
                 <li className="flex items-start space-x-2">
                   <span className="text-rose-500 font-bold">✕</span>
-                  <span>500+ बिखरे हुए सरकारी पोर्टल व जटिल गजट अधिसूचनाएं।</span>
+                  <span>
+                    {language === "hi"
+                      ? "500+ बिखरे हुए सरकारी पोर्टल व जटिल कानूनी गजट अधिसूचनाएं।"
+                      : "500+ fragmented government websites and obscure statutory gazette circulars."}
+                  </span>
                 </li>
                 <li className="flex items-start space-x-2">
                   <span className="text-rose-500 font-bold">✕</span>
-                  <span>यह नहीं पता कि कौन से दस्तावेज अनिवार्य हैं और कौन से वैकल्पिक।</span>
+                  <span>
+                    {language === "hi"
+                      ? "अनिवार्य बनाम वैकल्पिक दस्तावेजों की अस्पष्टता जिससे आवेदन निरस्त होते हैं।"
+                      : "Ambiguity around mandatory vs. optional documents leading to frequent form rejections."}
+                  </span>
                 </li>
                 <li className="flex items-start space-x-2">
                   <span className="text-rose-500 font-bold">✕</span>
-                  <span>अपात्र होने के डर से नागरिक आवेदन करने से कतराते हैं।</span>
+                  <span>
+                    {language === "hi"
+                      ? "अपात्र होने या जटिल प्रक्रिया के डर से जरूरतमंद नागरिक आवेदन करने से कतराते हैं।"
+                      : "Disqualification anxiety and bureaucratic jargon preventing eligible citizens from applying."}
+                  </span>
                 </li>
                 <li className="flex items-start space-x-2">
                   <span className="text-rose-500 font-bold">✕</span>
-                  <span>सार्वजनिक साइबर कैफे / कियोस्क पर निजी डेटा चोरी होने का जोखिम।</span>
+                  <span>
+                    {language === "hi"
+                      ? "सार्वजनिक साइबर कैफे / कियोस्क पर निजी दस्तावेजों व पहचान पत्र चोरी होने का जोखिम।"
+                      : "Risk of personal data, Aadhaar details, and document leakage at public cyber cafes."}
+                  </span>
                 </li>
               </ul>
             </div>
 
-            {/* SAHAYAK Solution */}
+            {/* The SAHAYAK Digital Bridge */}
             <div className="p-6 rounded-2xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/50 space-y-4">
               <div className="flex items-center space-x-2 text-emerald-600 dark:text-emerald-400 font-bold text-sm">
-                <BadgeCheck className="w-5 h-5" />
-                <span>{language === "hi" ? "सहायक का पारदर्शी समाधान (SAHAYAK Solution)" : "The SAHAYAK Digital Bridge"}</span>
+                <BadgeCheck className="w-5 h-5 shrink-0" />
+                <span>
+                  {language === "hi"
+                    ? "सहायक का पारदर्शी समाधान (SAHAYAK Digital Bridge)"
+                    : "The SAHAYAK Digital Bridge"}
+                </span>
               </div>
               <ul className="space-y-3 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
                 <li className="flex items-start space-x-2">
                   <span className="text-emerald-500 font-bold">✓</span>
-                  <span>एक ही जगह 100+ केंद्र व मध्य प्रदेश योजनाओं का सत्यापित ज्ञानकोष।</span>
+                  <span>
+                    {language === "hi"
+                      ? "एक ही स्थान पर 100+ सत्यापित केंद्र व मध्य प्रदेश योजनाओं का अधिकृत ज्ञानकोष।"
+                      : "Unified, searchable repository of 100+ verified Central and MP State welfare schemes."}
+                  </span>
                 </li>
                 <li className="flex items-start space-x-2">
                   <span className="text-emerald-500 font-bold">✓</span>
-                  <span>100% सटीक नियम इंजन — AI कभी आपकी कानूनी पात्रता का अंदाज़ा नहीं लगाता।</span>
+                  <span>
+                    {language === "hi"
+                      ? "100% सटीक नियम इंजन — कानूनी पात्रता पर शून्य AI मतिभ्रम या अनुमान।"
+                      : "100% deterministic rules engine — zero AI legal hallucinations on statutory eligibility."}
+                  </span>
                 </li>
                 <li className="flex items-start space-x-2">
                   <span className="text-emerald-500 font-bold">✓</span>
-                  <span>व्यक्तिगत दस्तावेज चेकलिस्ट और आधिकारिक पोर्टल का सीधा मार्गदर्शन।</span>
+                  <span>
+                    {language === "hi"
+                      ? "व्यक्तिगत दस्तावेज चेकलिस्ट, डिजीलॉकर सैंडबॉक्स व आधिकारिक पोर्टल पर सीधा मार्गदर्शन।"
+                      : "Personalized document readiness checklists, DigiLocker sandbox, and official portal links."}
+                  </span>
                 </li>
                 <li className="flex items-start space-x-2">
                   <span className="text-emerald-500 font-bold">✓</span>
-                  <span>शून्य क्रेडेंशियल भंडारण — न कोई पासवर्ड, न ओटीपी, न कोई डेटा चोरी।</span>
+                  <span>
+                    {language === "hi"
+                      ? "सख्त शून्य-क्रेडेंशियल नीति — न कोई पासवर्ड, न ओटीपी, न बायोमेट्रिक भंडारण।"
+                      : "Strict zero-credential retention invariant — zero passwords, OTPs, or biometrics stored."}
+                  </span>
                 </li>
               </ul>
             </div>

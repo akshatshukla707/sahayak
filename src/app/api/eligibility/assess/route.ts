@@ -8,7 +8,21 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { profileId = "prof_demo_citizen", schemeId } = body;
+    const { profileId = "prof_demo_citizen", schemeId, isGuest } = body;
+
+    // ——— GUEST INVARIANT: never return personalised eligibility for guests ———
+    if (isGuest === true || profileId === "GUEST") {
+      return NextResponse.json(
+        {
+          status: "AUTHENTICATION_REQUIRED",
+          message:
+            "Sign in to check your personalised eligibility. Guest users cannot receive eligibility verdicts.",
+          messageHi:
+            "व्यक्तिगत पात्रता जांचने के लिए साइन इन करें। अतिथि उपयोगकर्ताओं को पात्रता निर्धारण नहीं मिलता।",
+        },
+        { status: 401 }
+      );
+    }
 
     const profile = store.getProfile(profileId) || store.getProfile("prof_demo_citizen");
     if (!profile) {
