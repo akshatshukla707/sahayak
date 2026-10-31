@@ -16,7 +16,7 @@ SAHAYAK is an intelligent, bilingual (Hindi & English), privacy-first digital br
 The platform addresses the four critical points of friction in public welfare distribution:
 1. **Information Asymmetry:** Over 500+ decentralized portals and opaque statutory gazettes are consolidated into a structured, searchable scheme knowledge base.
 2. **Eligibility Ambiguity:** Complex legal eligibility conditions are evaluated through a **100% deterministic, non-LLM rules engine** with explainable outcomes.
-3. **Application Preparation Friction:** Contextual form field guidance, document verification checklists, and a synthetic DigiLocker sandbox eliminate document confusion.
+3. **Application Preparation Friction:** Contextual form field guidance, document checklists, and a synthetic DigiLocker demonstration help reduce document confusion.
 4. **Digital & Privacy Anxiety:** A strict **zero-credential retention invariant** prevents phishing, identity theft, and data leakage on shared cyber-cafe kiosks.
 
 ---
@@ -49,7 +49,7 @@ The platform addresses the four critical points of friction in public welfare di
                                               │
                ┌──────────────────────────────┼──────────────────────────────┐
                ▼                              ▼                              ▼
-     [ Deterministic Engine ]       [ Grounded AI Assistant ]      [ Document Vault & Sandbox ]
+     [ Deterministic Engine ]       [ Grounded AI Assistant ]      [ Document Vault & Demo ]
      - Non-LLM Execution            - Google Gemini 2.0 Flash      - In-Browser Camera Scanner
      - Condition Evaluation         - Official Source Citations    - Synthetic DigiLocker (5 personas)
      - Explainable Outcomes         - Web Speech API (STT / TTS)   - Citizen Confirmation Draft Gate
@@ -98,7 +98,7 @@ To prevent legal hallucinations and arbitrary welfare promises:
 
 ### 3.3 Strict Guest Invariant Enforcement
 Guests are treated with respect and privacy while safeguarding the integrity of eligibility assessments:
-- Guests may freely search schemes, browse rules, test the mock DigiLocker sandbox, and chat with the AI assistant.
+- Guests may freely search schemes, browse rules, try Mock DigiLocker with synthetic data, and chat with the AI assistant.
 - Guests are **strictly barred** from seeing "Likely Eligible" or pre-calculated qualification badges.
 - Backend API (`/api/eligibility/assess`) returns HTTP 401 with `AUTHENTICATION_REQUIRED` if requested by a guest session.
 - Frontend displays an explanatory notice: *"Sign in to check your personalized eligibility."*
@@ -112,9 +112,9 @@ Guests are treated with respect and privacy while safeguarding the integrity of 
   - **Income Certificate:** Family income calculation rules and validity periods.
 - **Official Portal Handoff:** Clear deep-links to official portals (`pmkisan.gov.in`, `cmladlibahna.mp.gov.in`) where actual authenticated submissions take place.
 
-### 3.5 Document Intelligence & Synthetic DigiLocker Sandbox
+### 3.5 Document Intelligence & Mock DigiLocker
 - **Camera Capture Modal:** WebRTC in-browser document scanner with real-time frame guide and perspective preview.
-- **Synthetic DigiLocker:** Sandbox simulating the MeitY DigiLocker OAuth flow with 5 stable citizen personas (`DL-DEMO-1001` to `1005`), dummy CAPTCHA, and explicit citizen consent checklists.
+- **Mock DigiLocker:** A local demonstration with five synthetic citizen personas (`DL-DEMO-1001` to `1005`) and explicit consent steps; it is not an official DigiLocker connection.
 - **Citizen Draft Gate:** OCR and DigiLocker extractions are stored strictly as unverified drafts until the citizen explicitly reviews and confirms each extracted key-value fact.
 
 ### 3.6 Automated Official Data Ingestion Layer (`src/lib/ingestion/firecrawl.ts`)

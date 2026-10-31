@@ -163,7 +163,7 @@ export function ApplicationPrepWorkflow({ scheme, profile }: ApplicationPrepWork
         </div>
       </div>
 
-      {/* Action CTA: Sandbox vs Official Portal */}
+      {/* Action CTA: demonstration vs official portal */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
         <OfficialPortalModal
           schemeName={scheme.nameEn}
@@ -177,7 +177,7 @@ export function ApplicationPrepWorkflow({ scheme, profile }: ApplicationPrepWork
           disabled={!citizenConsentChecked}
           className="w-full sm:w-auto flex items-center justify-center space-x-2 px-6 py-3 rounded-xl font-bold text-xs bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 disabled:opacity-50 transition-all border border-slate-200 dark:border-slate-700"
         >
-          <span>{t.prep.openMockPortal} (Demo Sandbox)</span>
+          <span>{t.prep.openMockPortal} (Demonstration)</span>
           <ArrowRight className="w-4 h-4" />
         </button>
       </div>

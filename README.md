@@ -45,7 +45,7 @@
 7. **AI Application Preparation Agent & Mock Government Portal:**
    - Maps verified profile facts to official application form fields.
    - Highlights missing fields requiring manual entry.
-   - Interactive sandboxed simulation of an official government portal (PM-KISAN Farmer Corner) featuring pre-filled values, CAPTCHA, and explicit citizen declaration.
+   - Interactive demonstration of an official government portal (PM-KISAN Farmer Corner) featuring pre-filled values, CAPTCHA, and explicit citizen declaration.
 
 8. **Application Tracking Dashboard with Status Provenance:**
    - Visual timeline: `Profile Completed → Documents Prepared → Application Drafted → Citizen Verified → Submitted → Under Review → Decision Received`.

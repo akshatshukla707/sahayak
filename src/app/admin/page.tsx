@@ -459,10 +459,10 @@ export default function AdminPortalPage() {
             </div>
 
             <div className="p-4 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-2xs space-y-1">
-              <span className="text-xs text-slate-500 font-semibold">Verified Schemes</span>
+              <span className="text-xs text-slate-500 font-semibold">Schemes in catalogue</span>
               <div className="flex items-baseline space-x-2">
-                <span className="text-2xl font-extrabold text-purple-600 dark:text-purple-400">112</span>
-                <span className="text-[11px] text-slate-400">Production Grounded</span>
+                <span className="text-2xl font-extrabold text-purple-600 dark:text-purple-400">{schemes.length}</span>
+                <span className="text-[11px] text-slate-400">Loaded records</span>
               </div>
             </div>
           </div>
@@ -607,13 +607,13 @@ export default function AdminPortalPage() {
           </div>
 
           {/* Demo Mode Banner - shown when no API key */}
-          {firecrawlData?.status === "DEMO_MODE" && (
+          {firecrawlData?.status === "API_KEY_REQUIRED" && (
             <div className="p-4 rounded-2xl bg-sky-500/10 border border-sky-500/20 text-xs text-sky-900 dark:text-sky-200 flex items-start space-x-2.5">
               <Radio className="w-4 h-4 text-sky-600 shrink-0 mt-0.5 animate-pulse" />
               <div className="space-y-1">
-                <span className="font-bold block">🔶 DEMO MODE — Firecrawl API Key Not Configured</span>
+                <span className="font-bold block">Firecrawl API key required</span>
                 <p className="leading-relaxed">
-                  The ingestion engine is running in <strong>simulation mode</strong>. Clicking &quot;Ingest &amp; Stage Rules&quot; will generate realistic demo staging proposals without making live crawl requests. To enable live crawling from official government portals, add <code className="px-1 py-0.5 rounded bg-sky-200/40 dark:bg-sky-800/40 font-mono">FIRECRAWL_API_KEY=your_key</code> to <code className="px-1 py-0.5 rounded bg-sky-200/40 dark:bg-sky-800/40 font-mono">.env.local</code>.
+                  Live crawling is disabled until a key is configured. Add <code className="px-1 py-0.5 rounded bg-sky-200/40 dark:bg-sky-800/40 font-mono">FIRECRAWL_API_KEY=your_key</code> to <code className="px-1 py-0.5 rounded bg-sky-200/40 dark:bg-sky-800/40 font-mono">.env.local</code>; ingestion requests will then use Firecrawl and stage results for review.
                 </p>
               </div>
             </div>

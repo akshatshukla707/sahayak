@@ -126,7 +126,7 @@ export default function DocumentVaultPage() {
             className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-sky-600 to-blue-700 hover:from-sky-500 hover:to-blue-600 text-white shadow-xs transition-all"
           >
             <ShieldCheck className="w-4 h-4 text-sky-200" />
-            <span>DigiLocker Sandbox</span>
+            <span>Mock DigiLocker</span>
           </button>
 
           <button
@@ -306,7 +306,7 @@ export default function DocumentVaultPage() {
         />
       )}
 
-      {/* DigiLocker Sandbox Modal */}
+      {/* Mock DigiLocker demo modal */}
       <MockDigiLockerModal
         open={showDigiLocker}
         onClose={() => setShowDigiLocker(false)}

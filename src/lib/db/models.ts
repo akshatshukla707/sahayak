@@ -180,7 +180,16 @@ export interface Scheme {
   shortDescriptionHi: string;
   benefitSummaryEn: string;
   benefitSummaryHi: string;
-  category: "agriculture" | "housing" | "health" | "social_welfare" | "women_empowerment" | "education";
+  category:
+    | "agriculture"
+    | "housing"
+    | "health"
+    | "social_welfare"
+    | "women_empowerment"
+    | "education"
+    | "employment"
+    | "food_and_nutrition"
+    | "rural_development";
   jurisdictionType: JurisdictionType;
   jurisdictionCode: string; // e.g. "IN" for central, "MP" for Madhya Pradesh
   officialInfoUrl: string;

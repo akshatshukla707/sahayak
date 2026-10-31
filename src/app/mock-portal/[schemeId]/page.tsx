@@ -143,8 +143,8 @@ export default function MockGovernmentPortalPage() {
           <span className="font-bold uppercase tracking-wider">Simulated Government Portal:</span>
           <span>
             {language === "hi"
-              ? `यह आधिकारिक ${portalMeta.titleHi} पोर्टल का एक सुरक्षित सैंडबॉक्स प्रदर्शन एडाप्टर है।`
-              : `This is a sandboxed demonstration adapter replicating the official ${portalMeta.titleEn} portal.`}
+              ? `यह ${portalMeta.titleHi} पोर्टल जैसा दिखने वाला प्रदर्शन एडाप्टर है।`
+              : `This is a demonstration adapter that resembles the ${portalMeta.titleEn} portal.`}
           </span>
         </div>
         <Link

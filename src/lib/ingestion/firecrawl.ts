@@ -78,9 +78,19 @@ export const FIRECRAWL_DOMAIN_ALLOWLIST: string[] = [
   'agricoop.nic.in',
 ];
 
-function isDomainAllowed(url: string): boolean {
+export function isDomainAllowed(url: string): boolean {
   try {
     const { hostname } = new URL(url);
+    // Sovereign Indian government domain suffixes
+    if (
+      hostname.endsWith('.gov.in') ||
+      hostname.endsWith('.nic.in') ||
+      hostname === 'gov.in' ||
+      hostname === 'nic.in' ||
+      hostname.endsWith('.mp.gov.in')
+    ) {
+      return true;
+    }
     return FIRECRAWL_DOMAIN_ALLOWLIST.some(
       (allowed) => hostname === allowed || hostname.endsWith('.' + allowed)
     );
@@ -91,7 +101,7 @@ function isDomainAllowed(url: string): boolean {
 
 /**
  * Scrape a single approved government URL using Firecrawl.
- * Falls back gracefully if FIRECRAWL_API_KEY is not set.
+ * Returns a configuration error if FIRECRAWL_API_KEY is not set.
  */
 export async function scrapeGovernmentUrl(
   url: string,
@@ -118,44 +128,37 @@ export async function scrapeGovernmentUrl(
   }
 
   try {
-    // Dynamic import so the module can be loaded without firecrawl installed at compile time
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const mod = await import('firecrawl-js' as any).catch(() => null) as any;
-    const FirecrawlApp = mod?.default ?? mod?.FirecrawlApp ?? null;
-
-    if (!FirecrawlApp) {
-      return {
+    const response = await fetch('https://api.firecrawl.dev/v2/scrape', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
         url,
-        success: false,
-        scrapedAt,
-        error: 'Firecrawl SDK not installed. Run: npm install @mendable/firecrawl-js',
-      };
-    }
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const app = new (FirecrawlApp as any)({ apiKey });
-
-    const result = await app.scrapeUrl(url, {
-      formats: ['markdown'],
-      onlyMainContent: true,
-      waitFor: 1000,
+        formats: ['markdown'],
+        onlyMainContent: true,
+        waitFor: 1000,
+      }),
+      signal: AbortSignal.timeout(60_000),
     });
+    const result = await response.json().catch(() => ({}));
 
-    if (!result.success) {
+    if (!response.ok || !result.success) {
       return {
         url,
         success: false,
         scrapedAt,
-        error: (result as any).error || 'Firecrawl returned failure',
+        error: result.error || `Firecrawl returned HTTP ${response.status}`,
       };
     }
 
     return {
       url,
       success: true,
-      markdown: (result as any).markdown || '',
-      title: (result as any).metadata?.title || url,
-      statusCode: (result as any).metadata?.statusCode || 200,
+      markdown: result.data?.markdown || '',
+      title: result.data?.metadata?.title || url,
+      statusCode: result.data?.metadata?.statusCode || 200,
       scrapedAt,
     };
   } catch (err: any) {

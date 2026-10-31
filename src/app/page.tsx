@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/lib/i18n";
@@ -10,15 +10,10 @@ import {
   Sparkles,
   Compass,
   ShieldCheck,
-  Languages,
   CheckCircle2,
-  Lock,
   Users,
   ArrowRight,
   BotMessageSquare,
-  FileCheck2,
-  HelpCircle,
-  Clock,
   Wheat,
   HeartPulse,
   Home,
@@ -31,15 +26,30 @@ import {
   FileText,
   BadgeCheck,
   Zap,
-  Building2,
-  ScanLine,
+  FolderLock,
 } from "lucide-react";
+import { MockDigiLockerModal } from "@/components/documents/MockDigiLockerModal";
 
 export default function LandingPage() {
   const { t, language } = useI18n();
   const { loginAsGuest } = useAuth();
   const router = useRouter();
   const [openFaq, setOpenFaq] = useState<number | null>(null);
+  const [schemeCounts, setSchemeCounts] = useState<Record<string, number>>({});
+  const [showDigiLocker, setShowDigiLocker] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/schemes")
+      .then((response) => response.ok ? response.json() : Promise.reject())
+      .then((data) => {
+        const counts: Record<string, number> = {};
+        for (const scheme of data.schemes || []) {
+          counts[scheme.category] = (counts[scheme.category] || 0) + 1;
+        }
+        setSchemeCounts(counts);
+      })
+      .catch(() => setSchemeCounts({}));
+  }, []);
 
   const handleGuestLaunch = () => {
     loginAsGuest();
@@ -47,14 +57,14 @@ export default function LandingPage() {
   };
 
   const categories = [
-    { id: "agriculture", icon: Wheat, nameEn: "Agriculture & Farmers", nameHi: "कृषि एवं किसान कल्याण", count: "18+ Schemes", color: "from-emerald-500/10 to-emerald-500/20 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800" },
-    { id: "women_empowerment", icon: Users, nameEn: "Women & Child", nameHi: "महिला एवं बाल विकास", count: "14+ Schemes", color: "from-pink-500/10 to-pink-500/20 text-pink-600 dark:text-pink-400 border-pink-200 dark:border-pink-800" },
-    { id: "education", icon: GraduationCap, nameEn: "Education & Scholarships", nameHi: "शिक्षा एवं छात्रवृत्ति", count: "16+ Schemes", color: "from-sky-500/10 to-sky-500/20 text-sky-600 dark:text-sky-400 border-sky-200 dark:border-sky-800" },
-    { id: "health", icon: HeartPulse, nameEn: "Healthcare & Insurance", nameHi: "स्वास्थ्य एवं चिकित्सा", count: "12+ Schemes", color: "from-rose-500/10 to-rose-500/20 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800" },
-    { id: "housing", icon: Home, nameEn: "Housing & Shelter", nameHi: "आवास एवं भू-अधिकार", count: "8+ Schemes", color: "from-amber-500/10 to-amber-500/20 text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-800" },
-    { id: "employment", icon: Briefcase, nameEn: "Employment & Skill", nameHi: "रोजगार एवं स्वरोजगार", count: "15+ Schemes", color: "from-teal-500/10 to-teal-500/20 text-teal-600 dark:text-teal-400 border-teal-200 dark:border-teal-800" },
-    { id: "social_welfare", icon: ShieldCheck, nameEn: "Social Security & Pension", nameHi: "सामाजिक सुरक्षा व पेंशन", count: "14+ Schemes", color: "from-indigo-500/10 to-indigo-500/20 text-indigo-600 dark:text-indigo-400 border-indigo-200 dark:border-indigo-800" },
-    { id: "food_and_nutrition", icon: Sparkles, nameEn: "Food & Nutrition", nameHi: "खाद्य एवं पोषण सहायता", count: "7+ Schemes", color: "from-orange-500/10 to-orange-500/20 text-orange-600 dark:text-orange-400 border-orange-200 dark:border-orange-800" },
+    { id: "agriculture", icon: Wheat, nameEn: "Agriculture & Farmers", nameHi: "कृषि एवं किसान कल्याण", color: "from-emerald-500/10 to-emerald-500/20 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800" },
+    { id: "women_empowerment", icon: Users, nameEn: "Women & Child", nameHi: "महिला एवं बाल विकास", color: "from-pink-500/10 to-pink-500/20 text-pink-600 dark:text-pink-400 border-pink-200 dark:border-pink-800" },
+    { id: "education", icon: GraduationCap, nameEn: "Education & Scholarships", nameHi: "शिक्षा एवं छात्रवृत्ति", color: "from-sky-500/10 to-sky-500/20 text-sky-600 dark:text-sky-400 border-sky-200 dark:border-sky-800" },
+    { id: "health", icon: HeartPulse, nameEn: "Healthcare & Insurance", nameHi: "स्वास्थ्य एवं चिकित्सा", color: "from-rose-500/10 to-rose-500/20 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800" },
+    { id: "housing", icon: Home, nameEn: "Housing & Shelter", nameHi: "आवास एवं भू-अधिकार", color: "from-amber-500/10 to-amber-500/20 text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-800" },
+    { id: "employment", icon: Briefcase, nameEn: "Employment & Skill", nameHi: "रोजगार एवं स्वरोजगार", color: "from-teal-500/10 to-teal-500/20 text-teal-600 dark:text-teal-400 border-teal-200 dark:border-teal-800" },
+    { id: "social_welfare", icon: ShieldCheck, nameEn: "Social Security & Pension", nameHi: "सामाजिक सुरक्षा व पेंशन", color: "from-indigo-500/10 to-indigo-500/20 text-indigo-600 dark:text-indigo-400 border-indigo-200 dark:border-indigo-800" },
+    { id: "food_and_nutrition", icon: Sparkles, nameEn: "Food & Nutrition", nameHi: "खाद्य एवं पोषण सहायता", color: "from-orange-500/10 to-orange-500/20 text-orange-600 dark:text-orange-400 border-orange-200 dark:border-orange-800" },
   ];
 
   const personas = [
@@ -109,14 +119,14 @@ export default function LandingPage() {
     {
       qEn: "Can I use SAHAYAK as a Guest without creating an account?",
       qHi: "क्या मैं बिना खाता बनाए अतिथि (Guest) के रूप में इसका उपयोग कर सकता हूँ?",
-      aEn: "Yes! 'Continue as Guest' is a first-class feature. You can explore all 100+ schemes, test eligibility, try the mock DigiLocker sandbox, and ask questions. Your temporary session stays in your browser and is never stored permanently unless you register.",
-      aHi: "हाँ! आप 'अतिथि के रूप में जारी रखें' चुनकर सभी 100+ योजनाओं की खोज, पात्रता मूल्यांकन और चैटबॉट का उपयोग बिना किसी पंजीकरण के तुरंत कर सकते हैं।",
+      aEn: "Yes. You can browse public schemes, read their general requirements, and ask general questions without creating an account. Sign in when you want personalized eligibility guidance.",
+      aHi: "हाँ। बिना खाता बनाए सार्वजनिक योजनाएं देखें, उनकी सामान्य शर्तें पढ़ें और सामान्य सवाल पूछें। व्यक्तिगत पात्रता मार्गदर्शन के लिए साइन इन करें।",
     },
     {
       qEn: "How are both Central and Madhya Pradesh schemes covered?",
       qHi: "केंद्र और मध्य प्रदेश दोनों की योजनाएं कैसे शामिल हैं?",
-      aEn: "SAHAYAK indexes 50 verified Central Government schemes and 50 authentic Madhya Pradesh state schemes. Our state-aware engine automatically pairs Central and MP state benefits (e.g. ₹6,000 PM-KISAN + ₹6,000 MP-CM Kisan = ₹12,000 annual farmer support).",
-      aHi: "सहायक में 50 सत्यापित केंद्र सरकार की योजनाएं और 50 प्रामाणिक मध्य प्रदेश की योजनाएं शामिल हैं। हमारा इंजन केंद्र और राज्य की योजनाओं को संयोजित कर आपको कुल लाभ दिखाता है।",
+      aEn: "The catalogue brings Central and Madhya Pradesh schemes together. Each scheme links to its available source and can be opened for details and application guidance.",
+      aHi: "सूची में केंद्र और मध्य प्रदेश की योजनाएं उपलब्ध हैं। हर योजना के विवरण में उपलब्ध स्रोत, जानकारी और आवेदन मार्गदर्शन देखें।",
     },
   ];
 
@@ -149,8 +159,8 @@ export default function LandingPage() {
 
         <p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 max-w-3xl mx-auto leading-relaxed">
           {language === "hi"
-            ? "100+ सत्यापित केंद्र व मध्य प्रदेश सरकार की योजनाओं की खोज करें, सरल हिंदी में अपनी पात्रता समझें, आवश्यक दस्तावेजों की सूची बनाएं और आधिकारिक पोर्टल पर आवेदन की सीधी तैयारी करें।"
-            : "Discover 100+ verified Central & Madhya Pradesh welfare schemes, decode eligibility in simple language, securely manage documents, and prepare applications with transparent AI guidance."}
+            ? "केंद्र और मध्य प्रदेश की योजनाएं खोजें, सरल हिंदी में उनकी शर्तें समझें, आवश्यक दस्तावेजों की सूची बनाएं और आधिकारिक पोर्टल पर आवेदन की तैयारी करें।"
+            : "Explore Central and Madhya Pradesh schemes, understand their requirements in plain language, prepare documents, and get guided before applying on the official portal."}
         </p>
 
         {/* Primary Hero Conversational Assistant */}
@@ -162,36 +172,44 @@ export default function LandingPage() {
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
           <Link
             href="/schemes"
-            className="w-full sm:w-auto px-8 py-3.5 rounded-xl font-bold text-sm bg-gradient-to-r from-sky-600 via-teal-600 to-sky-700 hover:from-sky-500 hover:to-teal-500 text-white shadow-lg shadow-sky-600/25 transition-all flex items-center justify-center space-x-2 group"
+            className="w-full sm:w-auto px-7 py-3.5 rounded-xl font-bold text-sm bg-gradient-to-r from-sky-600 via-teal-600 to-sky-700 hover:from-sky-500 hover:to-teal-500 text-white shadow-lg shadow-sky-600/25 transition-all flex items-center justify-center space-x-2 group"
           >
             <Compass className="w-4 h-4 group-hover:rotate-45 transition-transform" />
-            <span>{language === "hi" ? "योजनाएं खोजें (100+)" : "Explore 100+ Schemes"}</span>
+            <span>{language === "hi" ? "योजनाएं खोजें" : "Explore Schemes"}</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
 
           <Link
             href="/assistant"
-            className="w-full sm:w-auto px-6 py-3.5 rounded-xl font-bold text-sm bg-white dark:bg-[#111827] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all flex items-center justify-center space-x-2 shadow-xs"
+            className="w-full sm:w-auto px-5 py-3.5 rounded-xl font-bold text-sm bg-white dark:bg-[#111827] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all flex items-center justify-center space-x-2 shadow-xs"
           >
             <BotMessageSquare className="w-4 h-4 text-teal-600 dark:text-teal-400" />
             <span>{language === "hi" ? "पूर्ण स्क्रीन AI चैट" : "Full Screen AI Chat"}</span>
           </Link>
 
           <button
+            onClick={() => setShowDigiLocker(true)}
+            className="w-full sm:w-auto px-5 py-3.5 rounded-xl font-bold text-sm bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 border border-teal-300 dark:border-teal-700 hover:bg-teal-100 dark:hover:bg-teal-900/50 transition-all flex items-center justify-center space-x-2 shadow-xs"
+          >
+            <FolderLock className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+            <span>{language === "hi" ? "मॉक डिजीलॉकर" : "Mock DigiLocker"}</span>
+          </button>
+
+          <button
             onClick={handleGuestLaunch}
-            className="w-full sm:w-auto px-6 py-3.5 rounded-xl font-bold text-sm bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-all flex items-center justify-center space-x-2 shadow-xs"
+            className="w-full sm:w-auto px-5 py-3.5 rounded-xl font-bold text-sm bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-all flex items-center justify-center space-x-2 shadow-xs"
           >
             <Zap className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-            <span>{language === "hi" ? "अतिथि के रूप में जारी रखें →" : "Continue as Guest →"}</span>
+            <span>{language === "hi" ? "अतिथि सत्र →" : "Continue as Guest →"}</span>
           </button>
         </div>
 
         {/* Key Metrics Pill Bar */}
         <div className="pt-6 grid grid-cols-2 sm:grid-cols-4 gap-4 max-w-4xl mx-auto text-left">
           <div className="p-4 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-xs">
-            <span className="text-2xl font-extrabold text-sky-600 dark:text-sky-400">100+</span>
-            <p className="text-[11px] text-slate-500 font-semibold mt-0.5">{language === "hi" ? "सत्यापित योजनाएं" : "Verified Schemes"}</p>
-            <span className="text-[10px] text-slate-400">50 Central + 50 MP State</span>
+            <span className="text-2xl font-extrabold text-sky-600 dark:text-sky-400">{Object.values(schemeCounts).reduce((sum, count) => sum + count, 0) || "—"}</span>
+            <p className="text-[11px] text-slate-500 font-semibold mt-0.5">{language === "hi" ? "कैटलॉग में योजनाएं" : "Schemes in catalogue"}</p>
+            <span className="text-[10px] text-slate-400">{language === "hi" ? "वर्तमान सूची" : "Current catalogue"}</span>
           </div>
 
           <div className="p-4 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-xs">
@@ -207,9 +225,9 @@ export default function LandingPage() {
           </div>
 
           <div className="p-4 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-xs">
-            <span className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">Sandbox</span>
-            <p className="text-[11px] text-slate-500 font-semibold mt-0.5">{language === "hi" ? "डिजीलॉकर डेमो सैंडबॉक्स" : "Mock DigiLocker"}</p>
-            <span className="text-[10px] text-slate-400">5 Stable Test Personas</span>
+            <span className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">DigiLocker</span>
+            <p className="text-[11px] text-slate-500 font-semibold mt-0.5">{language === "hi" ? "दस्तावेज़ तिजोरी" : "Mock DigiLocker"}</p>
+            <span className="text-[10px] text-slate-400">Pre-loaded citizen credentials</span>
           </div>
         </div>
       </section>
@@ -297,8 +315,8 @@ export default function LandingPage() {
                   <span className="text-emerald-500 font-bold">✓</span>
                   <span>
                     {language === "hi"
-                      ? "एक ही स्थान पर 100+ सत्यापित केंद्र व मध्य प्रदेश योजनाओं का अधिकृत ज्ञानकोष।"
-                      : "Unified, searchable repository of 100+ verified Central and MP State welfare schemes."}
+                      ? "केंद्र और मध्य प्रदेश की योजनाओं की खोज योग्य सूची, उपलब्ध स्रोतों और स्पष्ट विवरणों के साथ।"
+                      : "A searchable catalogue of Central and Madhya Pradesh schemes, with source links and clear details."}
                   </span>
                 </li>
                 <li className="flex items-start space-x-2">
@@ -313,8 +331,8 @@ export default function LandingPage() {
                   <span className="text-emerald-500 font-bold">✓</span>
                   <span>
                     {language === "hi"
-                      ? "व्यक्तिगत दस्तावेज चेकलिस्ट, डिजीलॉकर सैंडबॉक्स व आधिकारिक पोर्टल पर सीधा मार्गदर्शन।"
-                      : "Personalized document readiness checklists, DigiLocker sandbox, and official portal links."}
+                      ? "व्यक्तिगत दस्तावेज़ सूची और आधिकारिक पोर्टल पर जाने से पहले चरण-दर-चरण मार्गदर्शन।"
+                      : "Personalized document checklists and step-by-step guidance before visiting official portals."}
                   </span>
                 </li>
                 <li className="flex items-start space-x-2">
@@ -358,7 +376,9 @@ export default function LandingPage() {
                   <h3 className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white">
                     {language === "hi" ? cat.nameHi : cat.nameEn}
                   </h3>
-                  <span className="text-[10px] font-semibold opacity-75">{cat.count}</span>
+                  <span className="text-[10px] font-semibold opacity-75">
+                    {schemeCounts[cat.id] ?? "—"} {language === "hi" ? "योजनाएं" : "schemes"}
+                  </span>
                 </div>
               </Link>
             );
@@ -443,7 +463,7 @@ export default function LandingPage() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Card 1: Rules Engine */}
           <div className="p-6 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 space-y-4 shadow-xs">
             <div className="w-12 h-12 rounded-2xl bg-sky-50 dark:bg-sky-950 text-sky-600 dark:text-sky-400 flex items-center justify-center">
@@ -462,25 +482,7 @@ export default function LandingPage() {
             </div>
           </div>
 
-          {/* Card 2: Document Vault & DigiLocker */}
-          <div className="p-6 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 space-y-4 shadow-xs">
-            <div className="w-12 h-12 rounded-2xl bg-teal-50 dark:bg-teal-950 text-teal-600 dark:text-teal-400 flex items-center justify-center">
-              <ScanLine className="w-6 h-6" />
-            </div>
-            <h3 className="font-bold text-base text-slate-900 dark:text-white">
-              {language === "hi" ? "दस्तावेज वॉल्ट व डिजीलॉकर सैंडबॉक्स" : "Document Vault & DigiLocker"}
-            </h3>
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              {language === "hi"
-                ? "कैमरा से स्कैन करें, फ़ाइलें अपलोड करें या डिजीलॉकर डेमो सैंडबॉक्स (DL-DEMO-1001 से 1005) से सीधे दस्तावेज़ लाएं। नागरिक समीक्षा के बिना कोई डेटा अंतिम नहीं माना जाता।"
-                : "In-browser camera capture, multi-format OCR extraction, and synthetic DigiLocker sandbox with 5 stable test personas. Citizen confirmation gate guarantees accuracy."}
-            </p>
-            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 text-[11px] font-mono text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
-              SHA-256 Verified • Citizen Draft Gate
-            </div>
-          </div>
-
-          {/* Card 3: Multilingual RAG Assistant */}
+          {/* Card 2: Multilingual assistant */}
           <div className="p-6 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 space-y-4 shadow-xs">
             <div className="w-12 h-12 rounded-2xl bg-purple-50 dark:bg-purple-950 text-purple-600 dark:text-purple-400 flex items-center justify-center">
               <BotMessageSquare className="w-6 h-6" />
@@ -667,11 +669,29 @@ export default function LandingPage() {
               className="w-full sm:w-auto px-8 py-3.5 rounded-xl font-bold text-sm bg-white/20 hover:bg-white/30 text-white border border-white/40 transition-all flex items-center justify-center space-x-2"
             >
               <Zap className="w-4 h-4 text-amber-300" />
-              <span>{language === "hi" ? "अतिथि सत्र शुरू करें" : "Instant Guest Sandbox"}</span>
+              <span>{language === "hi" ? "अतिथि के रूप में जारी रखें" : "Continue as Guest"}</span>
             </button>
           </div>
         </div>
       </section>
+      <div className="fixed bottom-5 right-4 sm:right-6 z-40 flex items-center gap-2.5">
+        <button
+          onClick={() => setShowDigiLocker(true)}
+          className="inline-flex items-center gap-2 rounded-full border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-[#111827] px-4 py-3 text-xs font-bold text-emerald-700 dark:text-emerald-300 shadow-lg hover:-translate-y-0.5 transition-transform"
+          aria-label={language === "hi" ? "मॉक डिजीलॉकर खोलें" : "Open Mock DigiLocker"}
+        >
+          <FileText className="h-4 w-4" />
+          <span>Mock DigiLocker</span>
+        </button>
+        <Link
+          href="/assistant"
+          aria-label={language === "hi" ? "AI चैट खोलें" : "Open AI chat"}
+          className="flex h-12 w-12 items-center justify-center rounded-full bg-sky-600 text-white shadow-lg shadow-sky-600/25 hover:bg-sky-500 hover:-translate-y-0.5 transition-all"
+        >
+          <BotMessageSquare className="h-5 w-5" />
+        </Link>
+      </div>
+      <MockDigiLockerModal open={showDigiLocker} onClose={() => setShowDigiLocker(false)} />
     </div>
   );
 }

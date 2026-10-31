@@ -78,7 +78,7 @@
     - Review all values, check the citizen self-declaration box, and click **"Open Official Application Portal (Demonstration)"**.
 
 17. **Mock Government Portal Simulation (`/mock-portal/scheme_pm_kisan`):**
-    - See the sandboxed PM-KISAN Farmer Corner interface.
+    - See the PM-KISAN Farmer Corner demonstration interface.
     - Pre-filled fields populated from citizen profile with provenance tags.
     - Enter the human verification CAPTCHA code.
     - Click **"Submit Application to PM-KISAN Portal"**.

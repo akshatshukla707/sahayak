@@ -153,7 +153,7 @@ flowchart TD
 | **1. Adaptive Scheme Discovery** | Asks only 2-3 dynamic questions based on missing criteria; handles income ranges. | Eliminates form fatigue for low-literacy citizens. |
 | **2. Household Isolation Engine** | Family members under one household, but facts and consents are strictly isolated. | A father's land ownership is never mistakenly attributed to an adult daughter. |
 | **3. Citizen-Gated Document Vault** | Extracts draft facts via OCR from Aadhaar, Khasra, Passbook; requires explicit user confirmation. | Prevents bad OCR from corrupting legal welfare records. |
-| **4. Sandboxed Portal Adapters** | Maps profile facts to official portal fields (PM-KISAN, PMAY-G, Ladli Behna). | Saves hours of manual data entry without saving passwords or bypassing CAPTCHA. |
+| **4. Demonstration Portal Adapters** | Maps profile facts to official portal fields (PM-KISAN, PMAY-G, Ladli Behna). | Saves hours of manual data entry without saving passwords or bypassing CAPTCHA. |
 | **5. Audit & Source Provenance** | Every fact has provenance (`citizen_entered`, `document_extracted`, `citizen_reviewed`). | Full compliance with India's Digital Personal Data Protection (DPDP) Act 2023. |
 
 ### 🎙️ Speaker Script (50 seconds)

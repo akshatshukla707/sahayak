@@ -113,8 +113,8 @@ export function MockDigiLockerModal({ open, onClose, onDocumentsFetched }: Props
               <ShieldCheck className="w-5 h-5 text-white" />
             </div>
             <div>
-              <h2 className="font-bold text-sm">DigiLocker Sandbox</h2>
-              <p className="text-xs text-blue-100">Mock Demo — No real credentials used</p>
+              <h2 className="font-bold text-sm">Mock DigiLocker</h2>
+              <p className="text-xs text-blue-100">Demonstration · Synthetic documents only</p>
             </div>
           </div>
           <button onClick={() => { resetModal(); onClose(); }} className="p-2 hover:bg-white/20 rounded-lg transition-colors">
@@ -125,7 +125,7 @@ export function MockDigiLockerModal({ open, onClose, onDocumentsFetched }: Props
         {/* Demo Notice */}
         <div className="px-4 py-2 bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 text-xs flex items-center gap-2">
           <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-          <span>This is a synthetic demo sandbox. No real Aadhaar, documents, or personal data is accessed.</span>
+          <span>This demonstration uses synthetic data and does not connect to official DigiLocker or access real documents.</span>
         </div>
 
         <div className="overflow-y-auto flex-1 p-4">

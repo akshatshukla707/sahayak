@@ -715,6 +715,47 @@ class SahayakStore {
     return updatedFact;
   }
 
+  public createProfile(
+    userId: string,
+    displayLabel: string,
+    facts: Record<string, { value: any; valueType: ProfileFact["valueType"] }>
+  ): CitizenProfile {
+    const profileId = "prof_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+    const now = new Date().toISOString();
+    const profileFacts: Record<string, ProfileFact> = {};
+
+    for (const [key, factData] of Object.entries(facts)) {
+      profileFacts[key] = {
+        id: "f_" + key + "_" + Date.now(),
+        profileId,
+        key,
+        value: factData.value,
+        valueType: factData.valueType,
+        provenance: "citizen_entered",
+        verificationStatus: "reviewed_by_citizen",
+        collectedAt: now,
+        lastConfirmedAt: now,
+        purpose: "eligibility_assessment",
+      };
+    }
+
+    const newProfile: CitizenProfile = {
+      id: profileId,
+      ownerUserId: userId,
+      displayLabel,
+      preferredLanguage: "en",
+      themePreference: "system",
+      isHouseholdHead: true,
+      facts: profileFacts,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    this.data.profiles[profileId] = newProfile;
+    this.save(this.data);
+    return newProfile;
+  }
+
   // --- Household ---
   public getHouseholdByUserId(userId: string): Household | undefined {
     return Object.values(this.data.households).find((h) => h.ownerUserId === userId);

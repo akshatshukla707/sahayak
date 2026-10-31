@@ -15,6 +15,7 @@ interface AuthContextType {
   logoutAndClearSession: () => void;
   refreshProfile: () => Promise<void>;
   loginAsGuest: () => void;
+  loginWithProfile: (user: User, profile: CitizenProfile) => void;
 }
 
 const defaultDemoUser: User = {
@@ -45,6 +46,7 @@ const AuthContext = createContext<AuthContextType>({
   logoutAndClearSession: () => {},
   refreshProfile: async () => {},
   loginAsGuest: () => {},
+  loginWithProfile: () => {},
 });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -112,6 +114,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setProfile(null);
   };
 
+  const loginWithProfile = (newUser: User, newProfile: CitizenProfile) => {
+    setUser(newUser);
+    setProfile(newProfile);
+    setIsGuest(false);
+    localStorage.removeItem("sahayak_guest_session");
+    localStorage.setItem("sahayak_active_profile", newProfile.id);
+  };
+
   const setRole = (newRole: UserRole) => {
     setRoleState(newRole);
     localStorage.setItem("sahayak_active_role", newRole);
@@ -176,6 +186,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         logoutAndClearSession,
         refreshProfile: () => fetchProfile(role),
         loginAsGuest,
+        loginWithProfile,
       }}
     >
       {children}
