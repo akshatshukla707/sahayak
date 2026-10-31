@@ -31,9 +31,12 @@ export async function POST(request: Request) {
     if (!profile) {
       profile = {
         id: 'prof_guest_temp',
-        userId: 'usr_guest',
+        ownerUserId: 'usr_guest',
+        displayLabel: 'Guest Citizen',
+        preferredLanguage: language,
+        themePreference: 'system',
+        isHouseholdHead: true,
         facts: {},
-        documents: [],
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
@@ -54,7 +57,7 @@ export async function POST(request: Request) {
           qLower.includes('certificate') ||
           qLower.includes('required')
         ) {
-          const docs = scheme.requiredDocumentTypes || [];
+          const docs = scheme.requiredDocuments || [];
           const docsList = docs.map((d: string) => `• ${d.replace(/_/g, ' ').toUpperCase()}`).join('\n');
           const reply = isHi
             ? `**${scheme.nameHi} के लिए आवश्यक दस्तावेज़:**\n\n${docsList || '• आधार कार्ड\n• बैंक पासबुक (डीबीटी सक्रिय)\n• निवास प्रमाण पत्र\n• आय प्रमाण पत्र'}\n\nसभी दस्तावेज़ आवेदन से पहले अपने SAHAYAK दस्तावेज़ वॉल्ट में सुरक्षित रख सकते हैं।`

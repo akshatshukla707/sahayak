@@ -5,9 +5,10 @@ export const dynamic = "force-dynamic";
 
 export async function POST(
   request: Request,
-  { params }: { params: { id: string } }
+  props: { params: Promise<{ id: string }> | { id: string } }
 ) {
   try {
+    const params = await Promise.resolve(props.params);
     store.markNotificationRead(params.id);
     return NextResponse.json({ success: true, id: params.id });
   } catch (error: any) {

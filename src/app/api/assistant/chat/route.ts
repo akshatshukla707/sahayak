@@ -25,9 +25,12 @@ export async function POST(request: Request) {
     if (!profile) {
       profile = {
         id: 'prof_guest_temp',
-        userId: 'usr_guest',
+        ownerUserId: 'usr_guest',
+        displayLabel: 'Guest Citizen',
+        preferredLanguage: language,
+        themePreference: 'system',
+        isHouseholdHead: true,
         facts: {},
-        documents: [],
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };

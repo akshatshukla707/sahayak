@@ -4,9 +4,10 @@ import { ApplicationStage, StatusSource } from "@/lib/db/models";
 
 export async function POST(
   request: Request,
-  { params }: { params: { id: string } }
+  props: { params: Promise<{ id: string }> | { id: string } }
 ) {
   try {
+    const params = await Promise.resolve(props.params);
     const app = store.getApplication(params.id);
     if (!app) {
       return NextResponse.json({ error: "Application not found" }, { status: 404 });

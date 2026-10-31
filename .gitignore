@@ -41,3 +41,4 @@ next-env.d.ts
 *.sln
 *.sw?
 .DS_Store
+AGENTS.md

@@ -6,9 +6,10 @@ export const dynamic = "force-dynamic";
 
 export async function GET(
   request: Request,
-  { params }: { params: { id: string } }
+  props: { params: Promise<{ id: string }> | { id: string } }
 ) {
   try {
+    const params = await Promise.resolve(props.params);
     const scheme = store.getScheme(params.id);
     if (!scheme) {
       return NextResponse.json({ error: "Scheme not found" }, { status: 404 });

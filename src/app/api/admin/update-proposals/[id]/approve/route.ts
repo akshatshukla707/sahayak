@@ -3,9 +3,10 @@ import { store } from "@/lib/db/store";
 
 export async function POST(
   request: Request,
-  { params }: { params: { id: string } }
+  props: { params: Promise<{ id: string }> | { id: string } }
 ) {
   try {
+    const params = await Promise.resolve(props.params);
     const body = await request.json().catch(() => ({}));
     const reviewerName = body.reviewerName || "System Administrator";
 

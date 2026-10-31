@@ -4,8 +4,8 @@
   "version": "1.0.0",
   "description": "SAHAYAK - Advanced Multilingual Citizen Scheme Discovery & Application Assistant",
   "scripts": {
-    "dev": "next dev --webpack",
-    "build": "next build --webpack",
+    "dev": "next dev",
+    "build": "next build",
     "start": "next start",
     "test": "node --test tests/*.test.js"
   },
