@@ -1,0 +1,60 @@
+import { NextResponse } from "next/server";
+import { store } from "@/lib/db/store";
+import { RulesEngine } from "@/lib/rules_engine/engine";
+import { AdaptiveQuestionnaireEngine } from "@/lib/questionnaire/adaptiveSelector";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+    const { profileId = "prof_demo_citizen", schemeId } = body;
+
+    const profile = store.getProfile(profileId) || store.getProfile("prof_demo_citizen");
+    if (!profile) {
+      return NextResponse.json({ error: "Profile not found" }, { status: 404 });
+    }
+
+    const schemes = schemeId ? [store.getScheme(schemeId)!].filter(Boolean) : store.getSchemes();
+    const activeRules = schemes
+      .map((s) => store.getRuleVersion(s.activeRuleVersionId))
+      .filter((r): r is NonNullable<typeof r> => r !== undefined);
+
+    const assessments = schemes.map((scheme) => {
+      const rule = store.getRuleVersion(scheme.activeRuleVersionId);
+      if (!rule) {
+        return {
+          schemeId: scheme.id,
+          schemeNameEn: scheme.nameEn,
+          schemeNameHi: scheme.nameHi,
+          outcome: "rules_need_verification",
+          conditionResults: [],
+          missingFactKeys: [],
+        };
+      }
+      const evalRes = RulesEngine.evaluateScheme({
+        profile,
+        ruleVersion: rule,
+        sourceUrl: scheme.officialInfoUrl,
+      });
+
+      return {
+        ...evalRes,
+        schemeNameEn: scheme.nameEn,
+        schemeNameHi: scheme.nameHi,
+        schemeCategory: scheme.category,
+      };
+    });
+
+    // Generate adaptive next questions based on unresolved facts
+    const nextQuestions = AdaptiveQuestionnaireEngine.getNextQuestions(profile, activeRules, 3);
+
+    return NextResponse.json({
+      profileId: profile.id,
+      assessments,
+      nextQuestions,
+    });
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}

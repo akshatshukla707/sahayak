@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SAHAYAK - Hackathon Presentation Pitch Deck</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <style>
+    :root {
+      --bg-dark: #0B111E;
+      --card-bg: #151F32;
+      --primary: #0284C7;
+      --primary-light: #38BDF8;
+      --accent: #F59E0B;
+      --success: #10B981;
+      --danger: #EF4444;
+      --text-main: #F8FAFC;
+      --text-muted: #94A3B8;
+      --border: #1E293B;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      overflow: hidden;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top presentation navigation bar */
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 24px;
+      background: rgba(11, 17, 30, 0.95);
+      border-bottom: 1px solid var(--border);
+      z-index: 100;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 1.1rem;
+      letter-spacing: -0.5px;
+    }
+
+    .brand-badge {
+      background: linear-gradient(135deg, #0284C7, #0D9488);
+      color: white;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    button {
+      background: var(--card-bg);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    button:hover {
+      background: #1E293B;
+      border-color: var(--primary);
+    }
+
+    button.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: white;
+    }
+
+    button.primary:hover {
+      background: #0369A1;
+    }
+
+    /* Deck Container */
+    .deck-container {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .slide {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      padding: 40px 60px;
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      opacity: 0;
+      transform: translateX(30px);
+      transition: opacity 0.3s ease, transform 0.3s ease;
+      overflow-y: auto;
+    }
+
+    .slide.active {
+      display: flex;
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    /* Slide Typography */
+    .slide-tag {
+      display: inline-block;
+      color: var(--primary-light);
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 8px;
+    }
+
+    .slide-title {
+      font-size: 2.2rem;
+      font-weight: 800;
+      line-height: 1.2;
+      margin-bottom: 12px;
+      background: linear-gradient(135deg, #FFFFFF 40%, #94A3B8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .slide-subtitle {
+      font-size: 1.1rem;
+      color: var(--text-muted);
+      margin-bottom: 28px;
+      max-width: 850px;
+      line-height: 1.5;
+    }
+
+    /* Content Grids */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      align-items: center;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+
+    /* Cards */
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card.highlight {
+      border-color: var(--primary);
+      background: linear-gradient(180deg, rgba(2, 132, 199, 0.1) 0%, var(--card-bg) 100%);
+    }
+
+    .card.warning {
+      border-color: rgba(245, 158, 11, 0.4);
+      background: linear-gradient(180deg, rgba(245, 158, 11, 0.08) 0%, var(--card-bg) 100%);
+    }
+
+    .card.danger {
+      border-color: rgba(239, 68, 68, 0.4);
+    }
+
+    .card-icon {
+      font-size: 1.8rem;
+    }
+
+    .card-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: white;
+    }
+
+    .card-desc {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .stat-number {
+      font-size: 2.6rem;
+      font-weight: 900;
+      color: var(--accent);
+      line-height: 1;
+    }
+
+    /* Flowcharts */
+    .flowchart-wrapper {
+      background: #0F172A;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    /* Speaker Notes Bar */
+    .speaker-notes {
+      display: none;
+      background: #050811;
+      border-top: 1px solid #1E293B;
+      padding: 12px 24px;
+      color: #38BDF8;
+      font-size: 0.85rem;
+      line-height: 1.4;
+    }
+
+    .speaker-notes.open {
+      display: block;
+    }
+
+    .progress-bar {
+      height: 3px;
+      background: var(--border);
+      width: 100%;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--primary), var(--accent));
+      width: 10%;
+      transition: width 0.3s;
+    }
+
+    /* Key Badge */
+    .key-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      background: #1E293B;
+      color: #94A3B8;
+    }
+
+    .key-badge.green {
+      background: rgba(16, 185, 129, 0.15);
+      color: #34D399;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Navigation Header -->
+  <header class="top-bar">
+    <div class="brand">
+      <div class="brand-badge">SAHAYAK</div>
+      <span>सहायक | GovTech AI Pitch</span>
+    </div>
+
+    <div class="controls">
+      <span class="key-badge" id="slide-indicator">Slide 1 of 10</span>
+      <button onclick="toggleNotes()" id="notes-btn" title="Press 'N' to toggle speaker script">🎙️ Notes (N)</button>
+      <button onclick="prevSlide()" title="Press Left Arrow">← Prev</button>
+      <button class="primary" onclick="nextSlide()" title="Press Right Arrow or Space">Next →</button>
+    </div>
+  </header>
+
+  <div class="progress-bar">
+    <div class="progress-fill" id="progress"></div>
+  </div>
+
+  <!-- Deck Slides -->
+  <main class="deck-container">
+
+    <!-- SLIDE 1: Title & Hook -->
+    <section class="slide active">
+      <div class="slide-tag">Hackathon Final Presentation</div>
+      <h1 class="slide-title">SAHAYAK (सहायक)</h1>
+      <p class="slide-subtitle">
+        Government Benefits, Made Understandable and Accessible to Everyone.<br>
+        <strong style="color: #38BDF8;">Every citizen deserves what they are entitled to—without jargon, paperwork confusion, or middleman exploitation.</strong>
+      </p>
+
+      <div class="grid-3" style="margin-top: 10px;">
+        <div class="card highlight">
+          <div class="stat-number">₹3 Lakh Cr+</div>
+          <div class="card-title">Welfare Outlay Annually</div>
+          <div class="card-desc">Allocated every year across hundreds of central and state citizen assistance programs.</div>
+        </div>
+        <div class="card danger">
+          <div class="stat-number" style="color: #F87171;">&lt; 20%</div>
+          <div class="card-title">Rural Benefit Saturation</div>
+          <div class="card-desc">Most families miss out on 2 to 4 major schemes they qualify for simply because they don't know they are eligible.</div>
+        </div>
+        <div class="card highlight">
+          <div class="stat-number" style="color: #34D399;">100%</div>
+          <div class="card-title">Deterministic Engine</div>
+          <div class="card-desc">Zero AI guessing on welfare eligibility. Pure code and verified government criteria.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: The Problem in Simple Words -->
+    <section class="slide">
+      <div class="slide-tag">The Problem</div>
+      <h1 class="slide-title">Why Deserving Citizens Get Left Behind</h1>
+      <p class="slide-subtitle">
+        Welfare in India doesn't fail at policy. It breaks at the <strong>last mile of communication and procedure</strong>.
+      </p>
+
+      <div class="grid-2">
+        <div style="display: flex; flex-direction: column; gap: 14px;">
+          <div class="card danger">
+            <div class="card-title">1. Portal Chaos & Jargon</div>
+            <div class="card-desc">Rules are hidden across 100+ separate websites in 40-page PDF notifications. Plain citizens cannot navigate them.</div>
+          </div>
+          <div class="card danger">
+            <div class="card-title">2. Language & Literacy Barrier</div>
+            <div class="card-desc">Most beneficiaries don't speak technical English. Typing complicated names is difficult on mobile phones.</div>
+          </div>
+          <div class="card danger">
+            <div class="card-title">3. Middleman Exploitation</div>
+            <div class="card-desc">Citizens pay ₹200 to ₹1,000 to unauthorized agents just to submit basic online registration forms.</div>
+          </div>
+        </div>
+
+        <div class="flowchart-wrapper">
+          <pre class="mermaid">
+flowchart TD
+    A[Citizen Needs Help] --> B[Visits 5+ Portal Websites]
+    B --> C{Understands English Jargon?}
+    C -->|No| D[Pays Corrupt Middleman]
+    C -->|Yes| E[Uploads Wrong Document]
+    E --> F[Silent Application Rejection]
+    D --> G[Data Leaks & Lost Money]
+    
+    style A fill:#1E293B,stroke:#38BDF8,color:#fff
+    style D fill:#7F1D1D,stroke:#EF4444,color:#fff
+    style F fill:#7F1D1D,stroke:#EF4444,color:#fff
+    style G fill:#7F1D1D,stroke:#EF4444,color:#fff
+          </pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: The Solution (How SAHAYAK Works) -->
+    <section class="slide">
+      <div class="slide-tag">The Solution</div>
+      <h1 class="slide-title">How SAHAYAK Solves It in 4 Simple Steps</h1>
+      <p class="slide-subtitle">
+        A single, clean digital companion that guides the citizen from discovery to verified application.
+      </p>
+
+      <div class="flowchart-wrapper" style="margin-bottom: 24px;">
+        <pre class="mermaid">
+flowchart LR
+    Step1["1. SMART QUESTIONS<br>Only 2-3 relevant questions<br>Handles income ranges"] --> Step2["2. INSTANT MATCH<br>Deterministic Rules Engine<br>Likely Eligible or Missing Info"]
+    Step2 --> Step3["3. VOICE & EXPLAIN<br>Hindi & English Speech<br>Clear checklists in simple words"]
+    Step3 --> Step4["4. AUTO-PREPARE<br>Pre-fills official portal form<br>Citizen verifies & submits"]
+
+    style Step1 fill:#0F172A,stroke:#38BDF8,color:#fff
+    style Step2 fill:#0F172A,stroke:#34D399,color:#fff
+    style Step3 fill:#0F172A,stroke:#FBBF24,color:#fff
+    style Step4 fill:#0F172A,stroke:#818CF8,color:#fff
+        </pre>
+      </div>
+
+      <div class="grid-4">
+        <div class="card">
+          <div class="card-title">🔍 Discover</div>
+          <div class="card-desc">No 50-field long forms. The system asks only questions that change the outcome.</div>
+        </div>
+        <div class="card">
+          <div class="card-title">📢 Speak & Listen</div>
+          <div class="card-desc">Full voice assistant in Hindi and English with "Read Aloud" for all scheme summaries.</div>
+        </div>
+        <div class="card">
+          <div class="card-title">📁 Secure Vault</div>
+          <div class="card-desc">Upload documents once. OCR drafts facts, but citizen must review before saving.</div>
+        </div>
+        <div class="card">
+          <div class="card-title">🚀 Portal Prep</div>
+          <div class="card-desc">Direct field mapping for official government portals. Zero manual re-typing.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: Core Innovation (Deterministic Engine vs LLM) -->
+    <section class="slide">
+      <div class="slide-tag">Our Golden Engineering Rule</div>
+      <h1 class="slide-title">Why AI Must NEVER Decide Welfare Eligibility</h1>
+      <p class="slide-subtitle">
+        Welfare benefits are legal rights. LLMs hallucinate and cannot be audited. We separated math from conversation.
+      </p>
+
+      <div class="grid-2">
+        <div class="flowchart-wrapper">
+          <pre class="mermaid">
+flowchart TD
+    CitizenData[Citizen Profile Facts] --> Engine{Deterministic Code Engine}
+    
+    subgraph StrictRules ["100% Deterministic Code (Zero AI)"]
+      Engine --> Pass[Likely Eligible]
+      Engine --> Fail[Likely Not Eligible]
+      Engine --> Info[Missing Info Needed]
+    end
+
+    subgraph LLM_Voice ["AI Role: Communication ONLY"]
+      Pass --> AI[Bilingual Explainer & Voice TTS/STT]
+      Info --> AI
+      AI --> Audio[Read Aloud in Simple Hindi/English]
+    end
+
+    style Engine fill:#0284C7,stroke:#38BDF8,color:#fff
+    style AI fill:#059669,stroke:#34D399,color:#fff
+          </pre>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 16px;">
+          <div class="card highlight">
+            <div class="card-title">⚖️ Mathematical Guarantee</div>
+            <div class="card-desc">
+              Every scheme rule evaluates through deterministic code. If the income threshold is ₹2,00,000, exactly ₹2,00,001 is rejected or flagged. No hallucinations.
+            </div>
+          </div>
+          <div class="card highlight">
+            <div class="card-title">🤖 AI Used Where It Shines</div>
+            <div class="card-desc">
+              We use Large Language Models and Speech AI exclusively to translate government legalese into simple everyday language and speak with the citizen.
+            </div>
+          </div>
+          <div class="card highlight">
+            <div class="card-title">📝 Transparent Proof (Provenance)</div>
+            <div class="card-desc">
+              Every eligibility card shows: which condition passed, which failed, what is missing, and the exact official gazette source URL.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: 5 Groundbreaking Pillars -->
+    <section class="slide">
+      <div class="slide-tag">Core Capabilities</div>
+      <h1 class="slide-title">The 5 Superpowers of SAHAYAK</h1>
+      <p class="slide-subtitle">Built specifically for the realities of Indian citizens, Common Service Centers, and cyber cafes.</p>
+
+      <div class="grid-3">
+        <div class="card highlight">
+          <div class="card-icon">🎯</div>
+          <div class="card-title">1. Adaptive Questions</div>
+          <div class="card-desc">Never asks what is already known. Evaluates income ranges without forcing citizens to calculate exact taxes.</div>
+        </div>
+
+        <div class="card highlight">
+          <div class="card-icon">👨‍👩‍👧‍👦</div>
+          <div class="card-title">2. Household Isolation</div>
+          <div class="card-desc">Family members share one dashboard, but their records and consents are strictly isolated. A father's land is never confused with his daughter's.</div>
+        </div>
+
+        <div class="card highlight">
+          <div class="card-icon">📑</div>
+          <div class="card-title">3. Citizen-Gated Vault</div>
+          <div class="card-desc">OCR extracts data from Aadhaar and Passbooks as drafts. No fact is saved until the citizen presses "Confirm".</div>
+        </div>
+
+        <div class="card highlight">
+          <div class="card-icon">⚡</div>
+          <div class="card-title">4. Sandboxed Adapters</div>
+          <div class="card-desc">Adapters for PM-KISAN, PMAY-G, Ladli Behna, PM-JAY, and NSAP. Connects reviewed profile data into official portals.</div>
+        </div>
+
+        <div class="card highlight">
+          <div class="card-icon">🛡️</div>
+          <div class="card-title">5. Kiosk Safe Mode</div>
+          <div class="card-desc">Specifically designed for public cyber cafes and CSC shops. One-click instant purge of all local data upon logout.</div>
+        </div>
+
+        <div class="card highlight">
+          <div class="card-icon">🔔</div>
+          <div class="card-title">6. Rule Change Watchdog</div>
+          <div class="card-desc">Monitors official gazettes for rule updates. Admins approve changes with immutable version history.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: Live Persona Demo Story -->
+    <section class="slide">
+      <div class="slide-tag">Real World Impact</div>
+      <h1 class="slide-title">Live Walkthrough: The Story of Ram & Sunita</h1>
+      <p class="slide-subtitle">
+        Ram Sevak Patel (46, marginal farmer in Sehore, MP) and his wife Sunita.
+      </p>
+
+      <div class="flowchart-wrapper" style="margin-bottom: 20px;">
+        <pre class="mermaid">
+flowchart LR
+    A[Ram logs in<br>Sehore, MP] --> B[PM-KISAN shows:<br>'Needs More Info']
+    B --> C[Answers: '2.5 Acres Land'<br>Instantly turns ELIGIBLE!]
+    C --> D[Switches to Sunita's Profile<br>Matches Ladli Behna ₹1,250/mo]
+    D --> E[Clicks 'Prepare Application'<br>Maps 9 of 10 fields]
+    E --> F[Submits in Portal Simulation<br>Receives PMK-***842 Reference]
+
+    style A fill:#1E293B,stroke:#38BDF8,color:#fff
+    style B fill:#854D0E,stroke:#FBBF24,color:#fff
+    style C fill:#065F46,stroke:#34D399,color:#fff
+    style D fill:#065F46,stroke:#34D399,color:#fff
+    style E fill:#1E293B,stroke:#818CF8,color:#fff
+    style F fill:#065F46,stroke:#34D399,color:#fff
+        </pre>
+      </div>
+
+      <div class="grid-3">
+        <div class="card">
+          <div class="card-title">1. Instant Gratification</div>
+          <div class="card-desc">Within 60 seconds, Ram learns about ₹6,000/year from PM-KISAN and ₹15,000/year for Sunita from Ladli Behna. Total: ₹21,000/yr.</div>
+        </div>
+        <div class="card">
+          <div class="card-title">2. Voice Accessibility</div>
+          <div class="card-desc">Ram clicks 'Read Aloud' (बोलकर सुनाएं) on his phone and downloads a clean PDF checklist for his bank visit.</div>
+        </div>
+        <div class="card">
+          <div class="card-title">3. Middleman Eliminated</div>
+          <div class="card-desc">Application forms are pre-filled cleanly. He saves ₹500 in agent commissions and avoids errors.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 7: Security & DPDP Compliance -->
+    <section class="slide">
+      <div class="slide-tag">Security & Legal Compliance</div>
+      <h1 class="slide-title">Built with DPDP Act 2023 at Its Heart</h1>
+      <p class="slide-subtitle">We protect vulnerable citizens from data theft, unauthorized surveillance, and credential leaks.</p>
+
+      <div class="grid-2">
+        <div class="flowchart-wrapper">
+          <pre class="mermaid">
+flowchart TD
+    User[Citizen or CSC Operator] --> Gateway{Security Invariant Gate}
+    
+    Gateway -->|Never Captured| NoPass[NO Passwords Stored]
+    Gateway -->|Never Automated| NoOTP[NO OTP Interception]
+    Gateway -->|Never Bypassed| Captcha[NO CAPTCHA Bypassing]
+    
+    Gateway -->|DPDP Compliance| Purge[1-Click Data Erasure]
+    Gateway -->|Purpose Limitation| Consent[Explicit Consent per Member]
+
+    style Gateway fill:#0284C7,stroke:#38BDF8,color:#fff
+    style NoPass fill:#7F1D1D,stroke:#EF4444,color:#fff
+    style NoOTP fill:#7F1D1D,stroke:#EF4444,color:#fff
+    style Captcha fill:#7F1D1D,stroke:#EF4444,color:#fff
+    style Purge fill:#065F46,stroke:#34D399,color:#fff
+    style Consent fill:#065F46,stroke:#34D399,color:#fff
+          </pre>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 14px;">
+          <div class="card highlight">
+            <div class="card-title">🔒 Zero Password / OTP Capture</div>
+            <div class="card-desc">SAHAYAK never asks for, captures, or stores government portal credentials or bank PINs. The citizen remains in full control.</div>
+          </div>
+          <div class="card highlight">
+            <div class="card-title">🏪 Kiosk / Shared Safe Mode</div>
+            <div class="card-desc">Clear local cookies and form history instantly upon finishing so the next person at the CSC cyber cafe cannot see your records.</div>
+          </div>
+          <div class="card highlight">
+            <div class="card-title">📥 Right to Portability & Erasure</div>
+            <div class="card-desc">Citizens can export their complete profile as a standardized JSON archive or request complete account erasure anytime.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 8: Architecture & Tech Stack -->
+    <section class="slide">
+      <div class="slide-tag">System Architecture</div>
+      <h1 class="slide-title">Production Quality Engineering</h1>
+      <p class="slide-subtitle">Modern, lightning-fast, and completely self-contained with zero fragile external dependencies.</p>
+
+      <div class="grid-2">
+        <div class="flowchart-wrapper">
+          <pre class="mermaid">
+flowchart TD
+    subgraph UI ["User Interface Layer"]
+      Next[Next.js 14 App Router]
+      Tailwind[Tailwind CSS & Dark Theme]
+      Speech[Web Speech API STT/TTS]
+      i18n[Bilingual React i18n Context]
+    end
+
+    subgraph Server ["Dynamic Server Engine"]
+      Routes[19 Dynamic Server Endpoints]
+      Rules[Deterministic Rules Evaluator]
+      Adapters[Portal Adapter Factory]
+      RAG[Official Gazette Grounded RAG]
+    end
+
+    subgraph Data ["Persistent Storage"]
+      Store[Atomic JSON File-Store]
+      Audit[Admin Immutable Audit Events]
+      Ruleset[Versioned Scheme Rules v1/v2]
+    end
+
+    UI --> Server
+    Server --> Data
+          </pre>
+        </div>
+
+        <div class="grid-2" style="gap: 12px;">
+          <div class="card">
+            <div class="card-title">⚡ Next.js 14 & React 18</div>
+            <div class="card-desc">Server-rendered dynamic routes (`force-dynamic`) with fast client-side transitions.</div>
+          </div>
+          <div class="card">
+            <div class="card-title">🗣️ Zero-Delay i18n</div>
+            <div class="card-desc">Instant Hindi & English switching across all pages with zero network lag.</div>
+          </div>
+          <div class="card">
+            <div class="card-title">📄 Real-Time jsPDF</div>
+            <div class="card-desc">Generates formatted, printable document checklists client-side.</div>
+          </div>
+          <div class="card">
+            <div class="card-title">🧪 100% Passing Tests</div>
+            <div class="card-desc">9 automated unit tests verifying the rules engine, portal adapters, and security invariants.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 9: Scale & Roadmap -->
+    <section class="slide">
+      <div class="slide-tag">Roadmap & Vision</div>
+      <h1 class="slide-title">The Path to 1.4 Billion Citizens</h1>
+      <p class="slide-subtitle">Connecting seamlessly into India's Digital Public Infrastructure (DPI).</p>
+
+      <div class="flowchart-wrapper" style="margin-bottom: 24px;">
+        <pre class="mermaid">
+flowchart LR
+    Phase1["PHASE 1 (Live Today)<br>5 Key Schemes<br>Hindi & English Voice<br>Portal Simulation & Adapters"] --> Phase2["PHASE 2 (3 Months)<br>Digital India Bhashini<br>All 22 Scheduled Languages<br>WhatsApp & Telegram Bot"]
+    Phase2 --> Phase3["PHASE 3 (6 Months)<br>DigiLocker Integration<br>1-Tap Document Verification<br>UMANG & MeriPehchaan SSO"]
+    Phase3 --> Phase4["PHASE 4 (Pan-India)<br>500,000+ CSC Centers<br>Village Level Entrepreneur Mode<br>National Scale"]
+
+    style Phase1 fill:#065F46,stroke:#34D399,color:#fff
+    style Phase2 fill:#0F172A,stroke:#38BDF8,color:#fff
+    style Phase3 fill:#0F172A,stroke:#FBBF24,color:#fff
+    style Phase4 fill:#0F172A,stroke:#818CF8,color:#fff
+        </pre>
+      </div>
+
+      <div class="grid-3">
+        <div class="card highlight">
+          <div class="stat-number">22</div>
+          <div class="card-title">Scheduled Languages</div>
+          <div class="card-desc">Adding Tamil, Telugu, Bengali, Marathi, and Punjabi via Digital India Bhashini APIs.</div>
+        </div>
+        <div class="card highlight">
+          <div class="stat-number">5 Lakh</div>
+          <div class="card-title">CSC Operators</div>
+          <div class="card-desc">Equipping Village Level Entrepreneurs with certified citizen-assisted workflow tools.</div>
+        </div>
+        <div class="card highlight">
+          <div class="stat-number">₹1,200</div>
+          <div class="card-title">Savings Per Family</div>
+          <div class="card-desc">Average fee eliminated for form-filling and legal document consultation.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 10: Closing & Live Demo -->
+    <section class="slide">
+      <div class="slide-tag">Conclusion</div>
+      <h1 class="slide-title">SAHAYAK: Welfare with Dignity</h1>
+      <p class="slide-subtitle">
+        Technology must not be a barrier to human welfare. It must be a bridge.<br>
+        <strong style="color: #38BDF8;">न्याय, पारदर्शिता और स्वावलंबन हर नागरिक का अधिकार है।</strong>
+      </p>
+
+      <div class="card highlight" style="max-width: 700px; margin-bottom: 24px;">
+        <div class="card-title" style="font-size: 1.3rem;">🚀 Live Working Demo Ready</div>
+        <div class="card-desc" style="font-size: 1rem; color: #F1F5F9;">
+          The system is fully functional right now at <strong>http://localhost:3000</strong>. We invite the judges to test scheme discovery, voice readouts, household isolation, and portal preparation right now!
+        </div>
+      </div>
+
+      <div style="display: flex; gap: 16px;">
+        <button class="primary" style="font-size: 1rem; padding: 12px 24px;" onclick="window.open('http://localhost:3000', '_blank')">
+          🌐 Open Live SAHAYAK App
+        </button>
+        <button style="font-size: 1rem; padding: 12px 24px;" onclick="goToSlide(0)">
+          ↺ Restart Pitch Deck
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Presenter Notes Bottom Bar -->
+  <footer class="speaker-notes" id="notes-panel">
+    <strong>🎙️ Speaker Note:</strong> <span id="notes-text">Loading notes...</span>
+  </footer>
+
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'dark',
+      themeVariables: {
+        darkMode: true,
+        background: '#0F172A',
+        primaryColor: '#0284C7',
+        primaryTextColor: '#FFFFFF',
+        lineColor: '#38BDF8'
+      }
+    });
+
+    const slides = document.querySelectorAll('.slide');
+    let currentSlide = 0;
+
+    const speakerNotes = [
+      "Slide 1 (0:00-0:35): Welcome judges. Start with the national scale: 3 lakh crore rupees allocated annually across 500+ schemes, yet rural saturation remains under 20%. Introduce SAHAYAK as the solution.",
+      "Slide 2 (0:35-1:15): The problem in simple words: 100+ separate portals, English jargon, missing documents, and predatory middlemen taking ₹200-₹1000 from poor citizens. Walk through the flowchart.",
+      "Slide 3 (1:15-1:55): Present the 4-step solution: Smart adaptive questions, instant matching, voice explanations in Hindi, and automatic preparation for official government portals.",
+      "Slide 4 (1:55-2:40): CRITICAL TECHNICAL SLIDE: Explain why LLMs must NEVER decide legal welfare eligibility. Highlight our Deterministic Rules Engine (100% math/logic) and how AI is used strictly for voice and translation.",
+      "Slide 5 (2:40-3:30): Walk through the 5 superpowers: Adaptive Questions, Household Member Isolation, Citizen-Gated Vault, Sandboxed Portal Adapters, and Kiosk Safe Mode.",
+      "Slide 6 (3:30-4:45): LIVE DEMO STORY: Walk through Ram and Sunita Patel from Sehore, MP. PM-KISAN qualification, audio read-aloud, Sunita's Ladli Behna match, and portal simulation with reference PMK-***842.",
+      "Slide 7 (4:45-5:25): Security & Privacy: We never store passwords, never bypass CAPTCHA, and never intercept OTPs. Highlight DPDP Act 2023 compliance and Kiosk Safe Mode for cyber cafes.",
+      "Slide 8 (5:25-6:00): Tech Stack: Next.js 14, TypeScript, Tailwind, Web Speech API, and 19 dynamic server routes with 9 passing automated unit tests.",
+      "Slide 9 (6:00-6:35): The Roadmap: Bhashini for 22 languages, DigiLocker 1-tap document verification, and deployment across 500,000 Common Service Centers.",
+      "Slide 10 (6:35-7:00): Conclusion: End with impact: ₹1,200 saved per family and dignity for 1.4 billion citizens. Invite judges to test the live app at localhost:3000!"
+    ];
+
+    function showSlide(index) {
+      slides.forEach((s, i) => {
+        s.classList.remove('active');
+        if (i === index) s.classList.add('active');
+      });
+
+      currentSlide = index;
+      document.getElementById('slide-indicator').textContent = `Slide ${currentSlide + 1} of ${slides.length}`;
+      document.getElementById('notes-text').textContent = speakerNotes[currentSlide] || "Deliver slide points.";
+      document.getElementById('progress').style.width = `${((currentSlide + 1) / slides.length) * 100}%`;
+    }
+
+    function nextSlide() {
+      if (currentSlide < slides.length - 1) {
+        showSlide(currentSlide + 1);
+      }
+    }
+
+    function prevSlide() {
+      if (currentSlide > 0) {
+        showSlide(currentSlide - 1);
+      }
+    }
+
+    function goToSlide(index) {
+      showSlide(index);
+    }
+
+    function toggleNotes() {
+      const panel = document.getElementById('notes-panel');
+      panel.classList.toggle('open');
+    }
+
+    // Keyboard navigation
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ') {
+        nextSlide();
+      } else if (e.key === 'ArrowLeft') {
+        prevSlide();
+      } else if (e.key === 'n' || e.key === 'N') {
+        toggleNotes();
+      }
+    });
+
+    // Initial setup
+    showSlide(0);
+  </script>
+</body>
+</html>

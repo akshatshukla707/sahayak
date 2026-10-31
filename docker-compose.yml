@@ -1,0 +1,21 @@
+version: "3.8"
+
+services:
+  sahayak-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sahayak-app
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - APP_ENV=production
+      - PORT=3000
+    volumes:
+      - sahayak_data:/app/data
+    restart: unless-stopped
+
+volumes:
+  sahayak_data:
+    driver: local
