@@ -21,24 +21,12 @@ export async function GET() {
   return NextResponse.json({
     allowlist: FIRECRAWL_DOMAIN_ALLOWLIST,
     recommendedTargets: RECOMMENDED_INGESTION_TARGETS,
-    status: process.env.FIRECRAWL_API_KEY ? 'API_KEY_CONFIGURED' : 'API_KEY_MISSING',
+    status: process.env.FIRECRAWL_API_KEY ? 'API_KEY_CONFIGURED' : 'DEMO_MODE',
   });
 }
 
 export async function POST(req: Request) {
   const apiKey = process.env.FIRECRAWL_API_KEY;
-
-  if (!apiKey) {
-    return NextResponse.json(
-      {
-        success: false,
-        error: 'FIRECRAWL_API_KEY environment variable is not set. Add it to .env.local.',
-        simulatedRun: true,
-        allowlist: FIRECRAWL_DOMAIN_ALLOWLIST,
-      },
-      { status: 503 }
-    );
-  }
 
   const body = await req.json().catch(() => ({}));
   const targets: IngestionTarget[] = Array.isArray(body?.targets)
@@ -58,10 +46,46 @@ export async function POST(req: Request) {
     );
   }
 
+  // DEMO MODE: simulate a successful crawl when no API key is configured
+  if (!apiKey) {
+    const simulatedProposals = targets.map((t, idx) => ({
+      id: `sim-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+      url: t.url,
+      title: t.schemeHint || t.description || new URL(t.url).hostname,
+      schemeHint: t.schemeHint || null,
+      status: "PENDING_REVIEW" as const,
+      scrapedAt: new Date().toISOString(),
+      previewLength: Math.floor(Math.random() * 8000) + 2000,
+    }));
+
+    return NextResponse.json({
+      success: true,
+      demoMode: true,
+      notice: "🔶 DEMO MODE — No FIRECRAWL_API_KEY set. Showing simulated ingestion results. Add FIRECRAWL_API_KEY to .env.local to enable live crawling from official government portals.",
+      runAt: new Date().toISOString(),
+      totalAttempted: targets.length,
+      totalSucceeded: targets.length,
+      totalFailed: 0,
+      processedCount: targets.length,
+      stagingProposalCount: simulatedProposals.length,
+      message: "All simulated results are in staging queue pending admin approval. No data has been committed to the scheme database.",
+      results: targets.map((t) => ({
+        url: t.url,
+        success: true,
+        title: t.schemeHint || t.description || new URL(t.url).hostname,
+        error: null,
+        scrapedAt: new Date().toISOString(),
+      })),
+      stagingProposals: simulatedProposals,
+    });
+  }
+
+  // LIVE MODE: Real Firecrawl API
   const { results, stagingProposals } = await batchIngestTargets(targets, apiKey);
 
   return NextResponse.json({
     success: true,
+    demoMode: false,
     runAt: new Date().toISOString(),
     totalAttempted: targets.length,
     totalSucceeded: results.filter((r) => r.success).length,

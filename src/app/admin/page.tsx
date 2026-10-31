@@ -125,7 +125,11 @@ export default function AdminPortalPage() {
       });
       const data = await res.json();
       if (res.ok) {
-        setCrawlStatus(`Success! Ingested ${data.processedCount || 1} scheme page(s) into staging queue.`);
+        if (data.demoMode) {
+          setCrawlStatus(`🔶 DEMO MODE: Simulated ingestion of ${data.processedCount || 1} page(s). ${data.notice}`);
+        } else {
+          setCrawlStatus(`✅ Success! Ingested ${data.processedCount || 1} scheme page(s) into staging queue.`);
+        }
         await fetchAdminData();
       } else {
         setCrawlStatus(`Notice: ${data.error || "Domain not in official allowlist or crawl queued"}`);
@@ -601,6 +605,19 @@ export default function AdminPortalPage() {
               </p>
             </div>
           </div>
+
+          {/* Demo Mode Banner - shown when no API key */}
+          {firecrawlData?.status === "DEMO_MODE" && (
+            <div className="p-4 rounded-2xl bg-sky-500/10 border border-sky-500/20 text-xs text-sky-900 dark:text-sky-200 flex items-start space-x-2.5">
+              <Radio className="w-4 h-4 text-sky-600 shrink-0 mt-0.5 animate-pulse" />
+              <div className="space-y-1">
+                <span className="font-bold block">🔶 DEMO MODE — Firecrawl API Key Not Configured</span>
+                <p className="leading-relaxed">
+                  The ingestion engine is running in <strong>simulation mode</strong>. Clicking &quot;Ingest &amp; Stage Rules&quot; will generate realistic demo staging proposals without making live crawl requests. To enable live crawling from official government portals, add <code className="px-1 py-0.5 rounded bg-sky-200/40 dark:bg-sky-800/40 font-mono">FIRECRAWL_API_KEY=your_key</code> to <code className="px-1 py-0.5 rounded bg-sky-200/40 dark:bg-sky-800/40 font-mono">.env.local</code>.
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* Crawler Live Controller */}
           <div className="p-6 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
