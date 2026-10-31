@@ -1,21 +1,47 @@
-import { NextResponse } from "next/server";
-import { store } from "@/lib/db/store";
-import { AssistantRAGEngine } from "@/lib/assistant/ragEngine";
+import { NextResponse } from 'next/server';
+import { store } from '@/lib/db/store';
+import { AssistantRAGEngine } from '@/lib/assistant/ragEngine';
+import { CitizenProfile } from '@/lib/db/models';
+
+export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { query, language = "en", profileId = "prof_demo_citizen" } = body;
+    const query = (body.query || body.message || '').trim();
+    const language = body.language === 'hi' ? 'hi' : 'en';
+    const profileId = body.profileId || 'prof_demo_citizen';
+    const isGuest = body.isGuest === true || profileId === 'GUEST';
 
-    if (!query || typeof query !== "string") {
-      return NextResponse.json({ error: "Query string is required" }, { status: 400 });
+    if (!query) {
+      return NextResponse.json({ error: 'Query string is required' }, { status: 400 });
     }
 
-    const profile = store.getProfile(profileId) || store.getProfile("prof_demo_citizen")!;
-    const answer = await AssistantRAGEngine.answerQuestion(query, profile, language);
+    let profile: CitizenProfile | undefined;
+    if (!isGuest) {
+      profile = store.getProfile(profileId) || store.getProfile('prof_demo_citizen');
+    }
 
-    return NextResponse.json(answer);
+    if (!profile) {
+      profile = {
+        id: 'prof_guest_temp',
+        userId: 'usr_guest',
+        facts: {},
+        documents: [],
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+    }
+
+    const answer = await AssistantRAGEngine.answerQuestion(query, profile, language);
+    const replyText = language === 'hi' ? answer.contentHi : answer.contentEn;
+
+    return NextResponse.json({
+      ...answer,
+      reply: replyText,
+    });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error('Assistant chat error:', error);
+    return NextResponse.json({ error: error?.message || 'Chat service error' }, { status: 500 });
   }
 }
