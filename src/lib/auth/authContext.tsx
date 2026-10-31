@@ -8,11 +8,13 @@ interface AuthContextType {
   profile: CitizenProfile | null;
   role: UserRole;
   sharedDeviceMode: boolean;
+  isGuest: boolean;
   setRole: (role: UserRole) => void;
   setSharedDeviceMode: (enabled: boolean) => void;
   switchProfile: (profileId: string) => void;
   logoutAndClearSession: () => void;
   refreshProfile: () => Promise<void>;
+  loginAsGuest: () => void;
 }
 
 const defaultDemoUser: User = {
@@ -23,16 +25,26 @@ const defaultDemoUser: User = {
   createdAt: "2026-10-01T10:00:00Z",
 };
 
+const guestUser: User = {
+  id: "usr_guest",
+  name: "Guest User",
+  identifier: "guest",
+  role: "citizen",
+  createdAt: new Date().toISOString(),
+};
+
 const AuthContext = createContext<AuthContextType>({
   user: defaultDemoUser,
   profile: null,
   role: "citizen",
   sharedDeviceMode: false,
+  isGuest: false,
   setRole: () => {},
   setSharedDeviceMode: () => {},
   switchProfile: () => {},
   logoutAndClearSession: () => {},
   refreshProfile: async () => {},
+  loginAsGuest: () => {},
 });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -40,6 +52,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [role, setRoleState] = useState<UserRole>("citizen");
   const [profile, setProfile] = useState<CitizenProfile | null>(null);
   const [sharedDeviceMode, setSharedDeviceModeState] = useState<boolean>(false);
+  const [isGuest, setIsGuest] = useState<boolean>(false);
 
   const fetchProfile = async (targetRole: UserRole = role) => {
     try {
@@ -57,6 +70,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
+    // Check for guest session first
+    const guestSession = localStorage.getItem("sahayak_guest_session");
+    if (guestSession === "true") {
+      setUser(guestUser);
+      setIsGuest(true);
+      setRoleState("citizen");
+      return;
+    }
+
     const savedRole = localStorage.getItem("sahayak_active_role") as UserRole;
     if (savedRole && ["citizen", "csc_operator", "admin"].includes(savedRole)) {
       setRoleState(savedRole);
@@ -69,7 +91,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (savedSharedMode === "true") {
       setSharedDeviceModeState(true);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const loginAsGuest = () => {
+    localStorage.setItem("sahayak_guest_session", "true");
+    setUser(guestUser);
+    setIsGuest(true);
+    setRoleState("citizen");
+    setProfile(null);
+  };
 
   const setRole = (newRole: UserRole) => {
     setRoleState(newRole);
@@ -102,6 +133,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem("sahayak_active_role");
     localStorage.removeItem("sahayak_chat_history");
     localStorage.removeItem("sahayak_draft_application");
+    localStorage.removeItem("sahayak_guest_session");
     if (sharedDeviceMode) {
       localStorage.removeItem("sahayak_lang");
       localStorage.removeItem("sahayak_theme");
@@ -116,11 +148,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         profile,
         role,
         sharedDeviceMode,
+        isGuest,
         setRole,
         setSharedDeviceMode,
         switchProfile,
         logoutAndClearSession,
         refreshProfile: () => fetchProfile(role),
+        loginAsGuest,
       }}
     >
       {children}

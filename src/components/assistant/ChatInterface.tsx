@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { useI18n } from "@/lib/i18n";
 import { VoiceController } from "./VoiceController";
 import { AssistantMessage } from "@/lib/assistant/ragEngine";
+import { InlineQuestionWidget, WidgetQuestion } from "./InlineQuestionWidget";
 import {
   Send,
   Bot,
@@ -40,7 +41,114 @@ export function ChatInterface() {
   const [inputQuery, setInputQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [currentlySpeakingId, setCurrentlySpeakingId] = useState<string | null>(null);
+  // Track which message IDs have had their inline questions answered
+  const [answeredWidgets, setAnsweredWidgets] = useState<Record<string, boolean>>({});
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  // Adaptive inline questions triggered by context
+  const ADAPTIVE_QUESTIONS: WidgetQuestion[] = [
+    {
+      id: "is_farmer",
+      type: "yes_no",
+      labelEn: "Are you currently a farmer or agricultural worker?",
+      labelHi: "क्या आप वर्तमान में किसान या कृषि मजदूर हैं?",
+    },
+    {
+      id: "age",
+      type: "number",
+      labelEn: "What is your age?",
+      labelHi: "आपकी उम्र क्या है?",
+      min: 18,
+      max: 100,
+      unit: "years",
+    },
+    {
+      id: "annual_income",
+      type: "range",
+      labelEn: "What is your approximate annual household income?",
+      labelHi: "आपके परिवार की अनुमानित वार्षिक आय कितनी है?",
+      min: 0,
+      max: 500000,
+      step: 10000,
+      unit: "₹",
+    },
+    {
+      id: "gender",
+      type: "radio",
+      labelEn: "What is your gender?",
+      labelHi: "आपका लिंग क्या है?",
+      options: [
+        { value: "male", valueEn: "Male", valueHi: "पुरुष" },
+        { value: "female", valueEn: "Female", valueHi: "महिला" },
+        { value: "other", valueEn: "Other", valueHi: "अन्य" },
+      ],
+    },
+    {
+      id: "state",
+      type: "radio",
+      labelEn: "Which state do you live in?",
+      labelHi: "आप किस राज्य में रहते हैं?",
+      options: [
+        { value: "Madhya Pradesh", valueEn: "Madhya Pradesh", valueHi: "मध्य प्रदेश" },
+        { value: "Uttar Pradesh", valueEn: "Uttar Pradesh", valueHi: "उत्तर प्रदेश" },
+        { value: "Rajasthan", valueEn: "Rajasthan", valueHi: "राजस्थान" },
+        { value: "Maharashtra", valueEn: "Maharashtra", valueHi: "महाराष्ट्र" },
+        { value: "Other", valueEn: "Other State", valueHi: "अन्य राज्य" },
+      ],
+    },
+  ];
+
+  // Detect if a message needs inline questions
+  const shouldShowWidgetForMsg = (msg: AssistantMessage): boolean => {
+    if (msg.sender !== "assistant") return false;
+    if (answeredWidgets[msg.id]) return false;
+    const text = `${msg.contentEn} ${msg.contentHi}`.toLowerCase();
+    return (
+      text.includes("more information required") ||
+      text.includes("missing") ||
+      text.includes("जानकारी आवश्यक") ||
+      text.includes("अधिक जानकारी") ||
+      text.includes("need to know") ||
+      text.includes("what is your")
+    );
+  };
+
+  // Pick 2-3 relevant questions based on message content
+  const getQuestionsForMsg = (msg: AssistantMessage): WidgetQuestion[] => {
+    const text = `${msg.contentEn} ${msg.contentHi}`.toLowerCase();
+    const selected: WidgetQuestion[] = [];
+
+    if (text.includes("farmer") || text.includes("land") || text.includes("किसान")) {
+      selected.push(ADAPTIVE_QUESTIONS.find((q) => q.id === "is_farmer")!);
+    }
+    if (text.includes("age") || text.includes("year") || text.includes("आयु") || text.includes("उम्र")) {
+      selected.push(ADAPTIVE_QUESTIONS.find((q) => q.id === "age")!);
+    }
+    if (text.includes("income") || text.includes("आय")) {
+      selected.push(ADAPTIVE_QUESTIONS.find((q) => q.id === "annual_income")!);
+    }
+    if (text.includes("gender") || text.includes("woman") || text.includes("female") || text.includes("महिला") || text.includes("लिंग")) {
+      selected.push(ADAPTIVE_QUESTIONS.find((q) => q.id === "gender")!);
+    }
+    if (text.includes("state") || text.includes("राज्य")) {
+      selected.push(ADAPTIVE_QUESTIONS.find((q) => q.id === "state")!);
+    }
+
+    // Default fallback: show first 2 general questions
+    if (selected.length === 0) {
+      return [ADAPTIVE_QUESTIONS[0], ADAPTIVE_QUESTIONS[1]];
+    }
+    return selected.slice(0, 3);
+  };
+
+  const handleWidgetSubmit = async (msgId: string, answers: Record<string, string | number | boolean>) => {
+    setAnsweredWidgets((prev) => ({ ...prev, [msgId]: true }));
+
+    // Convert answers to a natural language follow-up query
+    const parts = Object.entries(answers).map(([k, v]) => `${k}: ${v}`);
+    const followUp = `Based on my profile: ${parts.join(", ")}. What schemes am I eligible for?`;
+    await handleSend(followUp);
+  };
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -164,6 +272,16 @@ export function ChatInterface() {
                 }`}
               >
                 <div className="whitespace-pre-line">{content}</div>
+
+                {/* Inline Question Widget for adaptive profiling */}
+                {!isUser && shouldShowWidgetForMsg(msg) && (
+                  <InlineQuestionWidget
+                    questions={getQuestionsForMsg(msg)}
+                    language={language}
+                    onSubmit={(answers) => handleWidgetSubmit(msg.id, answers)}
+                    onSkip={() => setAnsweredWidgets((prev) => ({ ...prev, [msg.id]: true }))}
+                  />
+                )}
 
                 {/* Read Aloud button for Bot Message */}
                 {!isUser && (

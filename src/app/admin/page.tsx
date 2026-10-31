@@ -29,6 +29,25 @@ export default function AdminPortalPage() {
   const [loading, setLoading] = useState(true);
   const [selectedProposal, setSelectedProposal] = useState<SchemeUpdateProposal | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [scanResult, setScanResult] = useState<string | null>(null);
+
+  const handleScanSources = async () => {
+    setScanning(true);
+    setScanResult(null);
+    try {
+      const res = await fetch("/api/admin/scan-sources", { method: "POST" });
+      if (res.ok) {
+        const data = await res.json();
+        setScanResult(`Scan complete! ${data.newProposals} new update proposals detected.`);
+        await fetchAdminData();
+      }
+    } catch (err) {
+      console.error("Scan sources failed:", err);
+    } finally {
+      setScanning(false);
+    }
+  };
 
   const fetchAdminData = async () => {
     setLoading(true);
@@ -121,34 +140,59 @@ export default function AdminPortalPage() {
           </p>
         </div>
 
-        {/* Tab Switcher */}
-        <div className="flex items-center space-x-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-semibold">
+        {/* Header Actions */}
+        <div className="flex items-center space-x-2">
           <button
-            onClick={() => setActiveTab("updates")}
-            className={`px-3 py-1.5 rounded-lg transition-colors ${
-              activeTab === "updates" ? "bg-white dark:bg-navy-900 text-sky-600 dark:text-sky-400 shadow-xs" : "text-slate-500"
-            }`}
+            onClick={handleScanSources}
+            disabled={scanning}
+            className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white shadow-xs disabled:opacity-50 transition-all"
           >
-            {t.admin.tabUpdates} ({proposals.filter((p) => p.status === "pending_review").length})
+            <RefreshCw className={`w-3.5 h-3.5 ${scanning ? "animate-spin" : ""}`} />
+            <span>{scanning ? "Scanning..." : "Scan Official Sources"}</span>
           </button>
-          <button
-            onClick={() => setActiveTab("schemes")}
-            className={`px-3 py-1.5 rounded-lg transition-colors ${
-              activeTab === "schemes" ? "bg-white dark:bg-navy-900 text-sky-600 dark:text-sky-400 shadow-xs" : "text-slate-500"
-            }`}
-          >
-            {t.admin.tabSchemes}
-          </button>
-          <button
-            onClick={() => setActiveTab("audit")}
-            className={`px-3 py-1.5 rounded-lg transition-colors ${
-              activeTab === "audit" ? "bg-white dark:bg-navy-900 text-sky-600 dark:text-sky-400 shadow-xs" : "text-slate-500"
-            }`}
-          >
-            {t.admin.tabAudit}
-          </button>
+
+          {/* Tab Switcher */}
+          <div className="flex items-center space-x-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-semibold">
+            <button
+              onClick={() => setActiveTab("updates")}
+              className={`px-3 py-1.5 rounded-lg transition-colors ${
+                activeTab === "updates" ? "bg-white dark:bg-navy-900 text-sky-600 dark:text-sky-400 shadow-xs" : "text-slate-500"
+              }`}
+            >
+              {t.admin.tabUpdates} ({proposals.filter((p) => p.status === "pending_review").length})
+            </button>
+            <button
+              onClick={() => setActiveTab("schemes")}
+              className={`px-3 py-1.5 rounded-lg transition-colors ${
+                activeTab === "schemes" ? "bg-white dark:bg-navy-900 text-sky-600 dark:text-sky-400 shadow-xs" : "text-slate-500"
+              }`}
+            >
+              {t.admin.tabSchemes}
+            </button>
+            <button
+              onClick={() => setActiveTab("audit")}
+              className={`px-3 py-1.5 rounded-lg transition-colors ${
+                activeTab === "audit" ? "bg-white dark:bg-navy-900 text-sky-600 dark:text-sky-400 shadow-xs" : "text-slate-500"
+              }`}
+            >
+              {t.admin.tabAudit}
+            </button>
+          </div>
         </div>
       </div>
+
+      {/* Scan Result Alert */}
+      {scanResult && (
+        <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-xs flex items-center justify-between">
+          <div className="flex items-center space-x-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+            <span className="font-semibold">{scanResult}</span>
+          </div>
+          <button onClick={() => setScanResult(null)} className="text-xs font-bold text-slate-400 hover:text-slate-600">
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Critical Invariant Banner */}
       <div className="p-4 rounded-2xl bg-purple-500/10 border border-purple-500/20 text-xs text-purple-900 dark:text-purple-200 flex items-start space-x-2.5">

@@ -6,6 +6,8 @@ import { useAuth } from "@/lib/auth/authContext";
 import { DocumentRecord } from "@/lib/db/models";
 import { DocumentUploader } from "@/components/documents/DocumentUploader";
 import { OcrReviewModal } from "@/components/documents/OcrReviewModal";
+import { MockDigiLockerModal } from "@/components/documents/MockDigiLockerModal";
+import { CameraCaptureModal } from "@/components/documents/CameraCaptureModal";
 import {
   FolderLock,
   FileText,
@@ -16,6 +18,7 @@ import {
   FileCheck,
   Download,
   Lock,
+  Camera,
 } from "lucide-react";
 
 export default function DocumentVaultPage() {
@@ -25,6 +28,9 @@ export default function DocumentVaultPage() {
   const [documents, setDocuments] = useState<DocumentRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeReviewDoc, setActiveReviewDoc] = useState<DocumentRecord | null>(null);
+  const [showDigiLocker, setShowDigiLocker] = useState(false);
+  const [showCamera, setShowCamera] = useState(false);
+  const [cameraDocType, setCameraDocType] = useState<string | undefined>(undefined);
 
   const fetchDocs = async () => {
     setLoading(true);
@@ -58,6 +64,48 @@ export default function DocumentVaultPage() {
     }
   };
 
+  const handleCameraCapture = async (dataUrl: string, mimeType: string) => {
+    try {
+      const res = await fetch("/api/documents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          profileId: profile?.id || "prof_demo_citizen",
+          documentType: cameraDocType || "aadhaar_card",
+          filename: `Camera_Capture_${Date.now()}.jpg`,
+          sizeBytes: 180000,
+          mimeType: "image/jpeg",
+        }),
+      });
+      if (res.ok) {
+        await fetchDocs();
+      }
+    } catch (err) {
+      console.error("Camera upload failed:", err);
+    }
+  };
+
+  const handleDigiLockerDocs = async (docs: any[]) => {
+    try {
+      for (const doc of docs) {
+        await fetch("/api/documents", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            profileId: profile?.id || "prof_demo_citizen",
+            documentType: doc.type,
+            filename: `${doc.label.replace(/\s+/g, "_")}_DigiLocker.pdf`,
+            sizeBytes: 210000,
+            mimeType: "application/pdf",
+          }),
+        });
+      }
+      await fetchDocs();
+    } catch (err) {
+      console.error("DigiLocker fetch failed:", err);
+    }
+  };
+
   return (
     <div className="space-y-8 max-w-4xl mx-auto">
       {/* Header */}
@@ -70,6 +118,27 @@ export default function DocumentVaultPage() {
           <p className="text-xs text-slate-500 dark:text-slate-400">
             {t.documents.subtitle}
           </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2.5">
+          <button
+            onClick={() => setShowDigiLocker(true)}
+            className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-sky-600 to-blue-700 hover:from-sky-500 hover:to-blue-600 text-white shadow-xs transition-all"
+          >
+            <ShieldCheck className="w-4 h-4 text-sky-200" />
+            <span>DigiLocker Sandbox</span>
+          </button>
+
+          <button
+            onClick={() => {
+              setCameraDocType("identity");
+              setShowCamera(true);
+            }}
+            className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors shadow-xs"
+          >
+            <Camera className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+            <span>Camera Capture</span>
+          </button>
         </div>
       </div>
 
@@ -99,7 +168,49 @@ export default function DocumentVaultPage() {
             {documents.map((doc) => {
               const isReviewed = doc.reviewState === "reviewed_by_citizen";
 
-              return (
+              const handleCameraCapture = async (dataUrl: string, mimeType: string) => {
+    try {
+      const res = await fetch("/api/documents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          profileId: profile?.id || "prof_demo_citizen",
+          documentType: cameraDocType || "aadhaar_card",
+          filename: `Camera_Capture_${Date.now()}.jpg`,
+          sizeBytes: 180000,
+          mimeType: "image/jpeg",
+        }),
+      });
+      if (res.ok) {
+        await fetchDocs();
+      }
+    } catch (err) {
+      console.error("Camera upload failed:", err);
+    }
+  };
+
+  const handleDigiLockerDocs = async (docs: any[]) => {
+    try {
+      for (const doc of docs) {
+        await fetch("/api/documents", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            profileId: profile?.id || "prof_demo_citizen",
+            documentType: doc.type,
+            filename: `${doc.label.replace(/\s+/g, "_")}_DigiLocker.pdf`,
+            sizeBytes: 210000,
+            mimeType: "application/pdf",
+          }),
+        });
+      }
+      await fetchDocs();
+    } catch (err) {
+      console.error("DigiLocker fetch failed:", err);
+    }
+  };
+
+  return (
                 <div
                   key={doc.id}
                   className="p-5 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-xs space-y-3"
@@ -194,6 +305,21 @@ export default function DocumentVaultPage() {
           onConfirmed={fetchDocs}
         />
       )}
+
+      {/* DigiLocker Sandbox Modal */}
+      <MockDigiLockerModal
+        open={showDigiLocker}
+        onClose={() => setShowDigiLocker(false)}
+        onDocumentsFetched={handleDigiLockerDocs}
+      />
+
+      {/* Camera Capture Modal */}
+      <CameraCaptureModal
+        open={showCamera}
+        onClose={() => setShowCamera(false)}
+        onCapture={handleCameraCapture}
+        documentTypeLabel="Camera Document Scan"
+      />
     </div>
   );
 }

@@ -23,6 +23,7 @@ import {
   initialRuleVersions,
   initialUpdateProposals,
 } from "./seedData";
+import { generateCentralSchemes, generateMadhyaPradeshSchemes } from "./schemesData";
 
 interface SahayakStoreData {
   users: Record<string, User>;
@@ -57,6 +58,21 @@ function getInitialStore(): SahayakStoreData {
 
   const proposalsMap: Record<string, SchemeUpdateProposal> = {};
   initialUpdateProposals.forEach((p) => (proposalsMap[p.id] = p));
+
+  // Merge verified Central and Madhya Pradesh schemes (100+ total)
+  try {
+    const central = generateCentralSchemes();
+    const mp = generateMadhyaPradeshSchemes();
+    central.schemes.forEach((s) => (schemesMap[s.id] = s));
+    central.sources.forEach((src) => (sourcesMap[src.id] = src));
+    central.rules.forEach((r) => (rulesMap[r.id] = r));
+
+    mp.schemes.forEach((s) => (schemesMap[s.id] = s));
+    mp.sources.forEach((src) => (sourcesMap[src.id] = src));
+    mp.rules.forEach((r) => (rulesMap[r.id] = r));
+  } catch (err) {
+    console.error("Error seeding schemesData into getInitialStore:", err);
+  }
 
   const demoUser: User = {
     id: demoUserId,
@@ -580,17 +596,54 @@ class SahayakStore {
   }
 
   private load(): SahayakStoreData {
+    let data: SahayakStoreData;
+    let mutated = false;
     try {
       if (fs.existsSync(this.filePath)) {
         const raw = fs.readFileSync(this.filePath, "utf-8");
-        return JSON.parse(raw);
+        data = JSON.parse(raw);
+      } else {
+        data = getInitialStore();
+        this.save(data);
+        return data;
       }
     } catch (e) {
       console.warn("Failed reading sahayak_store.json, creating initial store:", e);
+      data = getInitialStore();
+      this.save(data);
+      return data;
     }
-    const initial = getInitialStore();
-    this.save(initial);
-    return initial;
+
+    // Automatically sync full registry of 100+ Central and MP schemes
+    try {
+      const central = generateCentralSchemes();
+      const mp = generateMadhyaPradeshSchemes();
+      [...central.schemes, ...mp.schemes].forEach((s) => {
+        if (!data.schemes[s.id]) {
+          data.schemes[s.id] = s;
+          mutated = true;
+        }
+      });
+      [...central.sources, ...mp.sources].forEach((src) => {
+        if (!data.sources[src.id]) {
+          data.sources[src.id] = src;
+          mutated = true;
+        }
+      });
+      [...central.rules, ...mp.rules].forEach((r) => {
+        if (!data.ruleVersions[r.id]) {
+          data.ruleVersions[r.id] = r;
+          mutated = true;
+        }
+      });
+    } catch (err) {
+      console.error("Error syncing schemesData into store:", err);
+    }
+
+    if (mutated) {
+      this.save(data);
+    }
+    return data;
   }
 
   private save(data: SahayakStoreData): void {
@@ -835,6 +888,11 @@ class SahayakStore {
     return Object.values(this.data.updateProposals);
   }
 
+  public createUpdateProposal(prop: SchemeUpdateProposal): void {
+    this.data.updateProposals[prop.id] = prop;
+    this.save(this.data);
+  }
+
   public approveUpdateProposal(proposalId: string, reviewerName: string): boolean {
     const prop = this.data.updateProposals[proposalId];
     if (!prop || prop.status !== "pending_review") return false;
@@ -947,3 +1005,4 @@ class SahayakStore {
 
 // Global singleton instance for server routes
 export const store = new SahayakStore();
+export const sahayakStore = store;
