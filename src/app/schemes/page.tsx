@@ -16,10 +16,11 @@ import {
   RefreshCw,
   Building,
 } from "lucide-react";
+import Link from "next/link";
 
 export default function SchemeDiscoveryPage() {
   const { t, language } = useI18n();
-  const { profile, refreshProfile } = useAuth();
+  const { profile, refreshProfile, isGuest } = useAuth();
 
   const [schemes, setSchemes] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -33,23 +34,28 @@ export default function SchemeDiscoveryPage() {
     setLoading(true);
     try {
       const queryProfileId = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("profileId") : null;
-      const targetProfileId = queryProfileId || profile?.id || "prof_demo_citizen";
+      const targetProfileId = queryProfileId || (isGuest ? null : profile?.id);
 
-      const res = await fetch(`/api/schemes?profileId=${targetProfileId}`);
+      const url = targetProfileId ? `/api/schemes?profileId=${targetProfileId}` : `/api/schemes`;
+      const res = await fetch(url);
       if (res.ok) {
         const data = await res.json();
         setSchemes(data.schemes || []);
       }
 
-      // Fetch adaptive questions
-      const assessRes = await fetch("/api/eligibility/assess", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ profileId: targetProfileId }),
-      });
-      if (assessRes.ok) {
-        const assessData = await assessRes.json();
-        setNextQuestions(assessData.nextQuestions || []);
+      // Fetch adaptive questions only for authenticated profiles, never for unverified guests
+      if (targetProfileId && !isGuest) {
+        const assessRes = await fetch("/api/eligibility/assess", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ profileId: targetProfileId }),
+        });
+        if (assessRes.ok) {
+          const assessData = await assessRes.json();
+          setNextQuestions(assessData.nextQuestions || []);
+        }
+      } else {
+        setNextQuestions([]);
       }
     } catch (e) {
       console.error("Failed loading schemes:", e);
@@ -123,6 +129,24 @@ export default function SchemeDiscoveryPage() {
           </div>
         )}
       </div>
+
+      {/* Guest Mode Explanatory Banner */}
+      {isGuest && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs">
+          <div className="flex items-center space-x-2">
+            <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
+            <span>
+              <strong>Guest Mode:</strong> You are exploring all 112 Central &amp; State schemes. No personal facts are pre-filled. Talk to the conversational AI agent to discover benefits tailored to you!
+            </span>
+          </div>
+          <Link
+            href="/assistant?guest=true"
+            className="px-3.5 py-1.5 rounded-xl font-bold bg-amber-600 hover:bg-amber-500 text-white shadow-xs shrink-0 text-center transition-all"
+          >
+            Chat With AI Agent &rarr;
+          </Link>
+        </div>
+      )}
 
       {/* Adaptive Questions Card (Feature 1 & 2) */}
       {nextQuestions.length > 0 && (
@@ -272,7 +296,7 @@ export default function SchemeDiscoveryPage() {
             <SchemeCard
               key={scheme.id}
               scheme={scheme}
-              assessment={scheme.assessment}
+              assessment={isGuest ? null : scheme.assessment}
             />
           ))}
         </div>

@@ -43,7 +43,7 @@ export default function LandingPage() {
 
   const handleGuestLaunch = () => {
     loginAsGuest();
-    router.push("/schemes");
+    router.push("/assistant?guest=true");
   };
 
   const categories = [

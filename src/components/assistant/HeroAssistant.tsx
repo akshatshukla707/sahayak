@@ -31,20 +31,20 @@ export function HeroAssistant() {
 
   const suggestedPrompts = [
     {
-      en: 'I have 2.5 acres land in Sehore, MP. What farmer benefits can I receive?',
-      hi: 'सीहोर (म.प्र.) में मेरे पास 2.5 एकड़ जमीन है। मुझे कौन से किसान लाभ मिल सकते हैं?',
+      en: 'What welfare schemes are available for farmers and cultivators?',
+      hi: 'किसानों और काश्तकारों के लिए कौन सी कल्याणकारी योजनाएं हैं?',
     },
     {
-      en: 'Schemes for girl child college education and laptop award in MP',
-      hi: 'मध्य प्रदेश में बेटियों की कॉलेज शिक्षा और लैपटॉप प्रोत्साहन योजनाएं',
+      en: 'College scholarships and free laptop schemes for students',
+      hi: 'विद्यार्थियों के लिए कॉलेज छात्रवृत्ति और लैपटॉप योजनाएं',
     },
     {
-      en: 'How can senior citizens aged 70+ get free Ayushman Bharat card?',
-      hi: '70+ वर्ष के वरिष्ठ नागरिक मुफ्त आयुष्मान भारत कार्ड कैसे प्राप्त करें?',
+      en: 'What are the required documents for MP Ladli Behna Yojana (₹1,250/mo)?',
+      hi: 'म.प्र. लाड़ली बहना योजना (₹1,250/माह) के लिए कौन से दस्तावेज अनिवार्य हैं?',
     },
     {
-      en: 'What are the required documents for MP Ladli Behna Yojana?',
-      hi: 'म.प्र. लाड़ली बहना योजना के लिए कौन से दस्तावेज अनिवार्य हैं?',
+      en: 'How can senior citizens get free Ayushman Bharat healthcare card?',
+      hi: 'वरिष्ठ नागरिक मुफ्त आयुष्मान भारत स्वास्थ्य कार्ड कैसे प्राप्त करें?',
     },
   ];
 
@@ -113,7 +113,7 @@ export function HeroAssistant() {
           message: textToSend,
           language,
           isGuest,
-          profileId: isGuest ? 'GUEST' : (profile?.id || 'prof_demo_citizen'),
+          profileId: isGuest ? 'GUEST' : profile?.id,
         }),
       });
 

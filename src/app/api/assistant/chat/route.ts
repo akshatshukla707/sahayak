@@ -10,16 +10,16 @@ export async function POST(request: Request) {
     const body = await request.json();
     const query = (body.query || body.message || '').trim();
     const language = body.language === 'hi' ? 'hi' : 'en';
-    const profileId = body.profileId || 'prof_demo_citizen';
-    const isGuest = body.isGuest === true || profileId === 'GUEST';
+    const isGuest = body.isGuest === true || body.profileId === 'GUEST' || !body.profileId;
+    const profileId = body.profileId;
 
     if (!query) {
       return NextResponse.json({ error: 'Query string is required' }, { status: 400 });
     }
 
     let profile: CitizenProfile | undefined;
-    if (!isGuest) {
-      profile = store.getProfile(profileId) || store.getProfile('prof_demo_citizen');
+    if (!isGuest && profileId) {
+      profile = store.getProfile(profileId);
     }
 
     if (!profile) {

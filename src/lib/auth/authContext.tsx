@@ -48,21 +48,25 @@ const AuthContext = createContext<AuthContextType>({
 });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | null>(defaultDemoUser);
+  const [user, setUser] = useState<User | null>(guestUser);
   const [role, setRoleState] = useState<UserRole>("citizen");
   const [profile, setProfile] = useState<CitizenProfile | null>(null);
   const [sharedDeviceMode, setSharedDeviceModeState] = useState<boolean>(false);
-  const [isGuest, setIsGuest] = useState<boolean>(false);
+  const [isGuest, setIsGuest] = useState<boolean>(true);
 
-  const fetchProfile = async (targetRole: UserRole = role) => {
+  const fetchProfile = async (targetRole: UserRole = role, profileId?: string) => {
     try {
-      const res = await fetch(`/api/citizen/profile?role=${targetRole}`);
+      const url = profileId
+        ? `/api/citizen/profile?profileId=${profileId}`
+        : `/api/citizen/profile?role=${targetRole}`;
+      const res = await fetch(url);
       if (res.ok) {
         const data = await res.json();
         setProfile(data.profile);
         if (data.user) {
           setUser(data.user);
         }
+        setIsGuest(false);
       }
     } catch (e) {
       console.warn("Failed fetching profile from API, using fallback demo state:", e);
@@ -70,22 +74,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
-    // Check for guest session first
+    // Check if an explicit registered or persona profile was chosen
+    const savedProfileId = localStorage.getItem("sahayak_active_profile");
     const guestSession = localStorage.getItem("sahayak_guest_session");
-    if (guestSession === "true") {
-      setUser(guestUser);
-      setIsGuest(true);
-      setRoleState("citizen");
+
+    if (savedProfileId && savedProfileId !== "guest" && guestSession !== "true") {
+      fetchProfile("citizen", savedProfileId);
       return;
     }
 
     const savedRole = localStorage.getItem("sahayak_active_role") as UserRole;
-    if (savedRole && ["citizen", "csc_operator", "admin"].includes(savedRole)) {
+    if (savedRole && (savedRole === "admin" || savedRole === "csc_operator")) {
       setRoleState(savedRole);
       fetchProfile(savedRole);
-    } else {
-      fetchProfile("citizen");
+      return;
     }
+
+    // Default to clean, un-prefilled Guest mode
+    setUser(guestUser);
+    setIsGuest(true);
+    setProfile(null);
+    setRoleState("citizen");
 
     const savedSharedMode = localStorage.getItem("sahayak_shared_mode");
     if (savedSharedMode === "true") {
@@ -96,6 +105,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const loginAsGuest = () => {
     localStorage.setItem("sahayak_guest_session", "true");
+    localStorage.removeItem("sahayak_active_profile");
     setUser(guestUser);
     setIsGuest(true);
     setRoleState("citizen");
@@ -117,11 +127,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const switchProfile = async (profileId: string) => {
+    if (profileId === "guest" || profileId === "GUEST") {
+      loginAsGuest();
+      return;
+    }
     try {
       const res = await fetch(`/api/citizen/profile?profileId=${profileId}`);
       if (res.ok) {
         const data = await res.json();
         setProfile(data.profile);
+        if (data.user) {
+          setUser(data.user);
+        }
+        setIsGuest(false);
+        localStorage.removeItem("sahayak_guest_session");
+        localStorage.setItem("sahayak_active_profile", profileId);
       }
     } catch (e) {
       console.error("Failed switching profile:", e);
@@ -131,6 +151,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logoutAndClearSession = () => {
     // Clear all private localStorage keys and session data
     localStorage.removeItem("sahayak_active_role");
+    localStorage.removeItem("sahayak_active_profile");
     localStorage.removeItem("sahayak_chat_history");
     localStorage.removeItem("sahayak_draft_application");
     localStorage.removeItem("sahayak_guest_session");

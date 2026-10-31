@@ -19,21 +19,455 @@ export class AssistantRAGEngine {
     profile: CitizenProfile,
     language: "en" | "hi" = "en"
   ): Promise<AssistantMessage> {
-    const qLower = query.toLowerCase();
+    const q = query.trim();
+    const qLower = q.toLowerCase();
     const schemes = store.getSchemes();
+    const isGuest = !profile || profile.id.includes("guest") || Object.keys(profile.facts || {}).length === 0;
 
-    // 1. Eligibility overview question
+    // 1. Warm Greeting / Introduction / Onboarding
+    if (
+      qLower === "hi" ||
+      qLower === "hello" ||
+      qLower === "namaste" ||
+      qLower === "hey" ||
+      qLower.includes("नमस्ते") ||
+      qLower.includes("start") ||
+      qLower.includes("shuru") ||
+      qLower.includes("who are you") ||
+      qLower.includes("help") ||
+      qLower.includes("मदद") ||
+      qLower === "what can you do"
+    ) {
+      return {
+        id: "msg_" + Date.now(),
+        sender: "assistant",
+        contentEn: `Namaste! 🙏 I am **SAHAYAK**, your official citizen welfare discovery assistant.
+
+${isGuest ? "You are currently exploring as a **Guest**, so no personal information has been recorded yet." : `You are browsing with profile: **${profile.displayLabel || "Citizen"}**.`}
+
+To find the government benefits and schemes that best fit your situation, please tell me:
+1. 📍 **Which State or Union Territory are you from?** (e.g. Madhya Pradesh, Uttar Pradesh, Bihar, Maharashtra...)
+2. 💼 **What is your occupation or current situation?** (Farmer, Student, Homemaker, Self-employed, Daily worker, Senior citizen...)
+3. 🎯 **What kind of government support are you looking for?** (Farming grants, Scholarships, Housing, Healthcare, Pension, Women welfare...)
+
+*You can also simply type something like: "I am a farmer from MP" or "I am a college student looking for scholarship".*`,
+        contentHi: `नमस्ते! 🙏 मैं **सहायक (SAHAYAK)** हूँ — आपका नागरिक कल्याण योजना मार्गदर्शक।
+
+${isGuest ? "आप वर्तमान में **अतिथि (Guest)** के रूप में देख रहे हैं, अतः आपकी कोई भी निजी जानकारी पूर्व-दर्ज नहीं है।" : `आपकी सक्रिय प्रोफ़ाइल: **${profile.displayLabel || "नागरिक"}**।`}
+
+आपके लिए सबसे उपयुक्त सरकारी योजनाएं खोजने हेतु कृपया मुझे बताएं:
+1. 📍 **आप किस राज्य या केंद्र शासित प्रदेश से हैं?** (जैसे मध्य प्रदेश, उत्तर प्रदेश, बिहार, राजस्थान...)
+2. 💼 **आप क्या कार्य करते हैं?** (किसान, विद्यार्थी, गृहिणी, स्वरोजगार, दैनिक मजदूर, वरिष्ठ नागरिक...)
+3. 🎯 **आपको किस प्रकार की सरकारी सहायता चाहिए?** (कृषि अनुदान, छात्रवृत्ति, पक्का आवास, स्वास्थ्य बीमा, पेंशन...)
+
+*आप सीधे भी लिख सकते हैं: "मैं म.प्र. से किसान हूँ" या "मैं कॉलेज का छात्र हूँ, छात्रवृत्ति चाहिए"।*`,
+        timestamp: new Date().toISOString(),
+        sources: [
+          {
+            title: "National Government Services Portal (India.gov.in)",
+            url: "https://services.india.gov.in/",
+            lastChecked: "2026-10-31",
+          },
+        ],
+        suggestedActions: [
+          { labelEn: "🌾 I am a farmer with land", labelHi: "🌾 मैं किसान हूँ", url: "/schemes?category=agriculture" },
+          { labelEn: "🎓 I am a student (Scholarships)", labelHi: "🎓 मैं छात्र हूँ (छात्रवृत्ति)", url: "/schemes?category=education" },
+          { labelEn: "👩 Women Welfare (Ladli Behna)", labelHi: "👩 महिला कल्याण (लाड़ली बहना)", url: "/schemes?category=women_empowerment" },
+          { labelEn: "🏠 Housing Support (PMAY)", labelHi: "🏠 पक्का आवास (पीएमएवाई)", url: "/schemes?category=housing" },
+        ],
+      };
+    }
+
+    // 2. Location / State Detection
+    const stateMatches = [
+      { name: "Madhya Pradesh", keys: ["madhya pradesh", "mp", "मप्र", "मध्य प्रदेश", "sehore", "bhopal", "indore", "jabalpur", "gwalior", "ujjain"] },
+      { name: "Uttar Pradesh", keys: ["uttar pradesh", "up", "यूपी", "उत्तर प्रदेश", "lucknow", "kanpur", "varanasi", "prayagraj"] },
+      { name: "Bihar", keys: ["bihar", "बिहार", "patna", "gaya", "muzaffarpur"] },
+      { name: "Rajasthan", keys: ["rajasthan", "राजस्थान", "jaipur", "jodhpur", "kota"] },
+      { name: "Maharashtra", keys: ["maharashtra", "महाराष्ट्र", "mumbai", "pune", "nagpur"] },
+      { name: "Delhi", keys: ["delhi", "दिल्ली", "ncr"] },
+      { name: "Gujarat", keys: ["gujarat", "गुजरात", "ahmedabad", "surat"] },
+      { name: "Punjab", keys: ["punjab", "पंजाब"] },
+      { name: "Haryana", keys: ["haryana", "हरियाणा"] },
+      { name: "West Bengal", keys: ["bengal", "पश्चिम बंगाल", "kolkata"] },
+      { name: "Karnataka", keys: ["karnataka", "कर्नाटक", "bengaluru", "bangalore"] },
+      { name: "Tamil Nadu", keys: ["tamil nadu", "तमिलनाडु", "chennai"] },
+    ];
+
+    for (const sm of stateMatches) {
+      if (sm.keys.some((k) => qLower.includes(k))) {
+        return {
+          id: "msg_" + Date.now(),
+          sender: "assistant",
+          contentEn: `Understood! You are based in **${sm.name}** 📍.
+
+In ${sm.name}, you are eligible to explore both:
+- **Central Government Welfare Schemes** (PM-KISAN, PMAY-G Housing, Ayushman Bharat PM-JAY, NSAP Pension...)
+- **State-Specific Schemes** tailored for residents of ${sm.name} ${sm.name === "Madhya Pradesh" ? "(such as MP Ladli Behna ₹1,250/mo, MP-CM Kisan ₹6,000/yr, and Medhavi Vidyarthi Yojana)" : ""}.
+
+Now, what is your occupation or current situation?
+- 🌾 **Farmer with land** (PM-KISAN, crop insurance, solar pump)
+- 🎓 **Student in school/college** (Post-matric fee scholarships, skill stipends)
+- 👩 **Woman applicant / Homemaker** (Monthly DBT, maternity grant, Lakhpati Didi)
+- 🏠 **Seeking a Pucca House** (PMAY subsidy of ₹1.2 Lakh)
+- 🩺 **Seeking Health Coverage** (Ayushman Card ₹5 Lakh free hospital cover)`,
+          contentHi: `समझ गया! आप **${sm.name}** से हैं 📍।
+
+${sm.name} में आप निम्नलिखित दोनों प्रकार की योजनाओं का लाभ ले सकते हैं:
+- **केंद्र सरकार की योजनाएं** (पीएम-किसान, पीएम आवास योजना, आयुष्मान भारत, वृद्धावस्था पेंशन...)
+- **राज्य सरकार की विशेष योजनाएं** ${sm.name === "Madhya Pradesh" ? "(जैसे लाड़ली बहना योजना ₹1,250/माह, सीएम किसान कल्याण ₹6,000/वर्ष, और मेधावी छात्रवृत्ति)" : ""}।
+
+अब बताएं, आप क्या कार्य करते हैं?
+- 🌾 **किसान (खेती व भूमिधारक)**
+- 🎓 **विद्यार्थी (स्कूल/कॉलेज छात्र)**
+- 👩 **महिला / गृहिणी (लाड़ली बहना, मातृत्व सहायता)**
+- 🏠 **पक्के मकान की आवश्यकता (पीएमएवाई)**
+- 🩺 **मुफ्त इलाज / स्वास्थ्य बीमा (आयुष्मान कार्ड)**`,
+          timestamp: new Date().toISOString(),
+          sources: [
+            {
+              title: `${sm.name} State & National Services Directory`,
+              url: "https://services.india.gov.in/",
+              lastChecked: "2026-10-31",
+            },
+          ],
+          suggestedActions: [
+            { labelEn: "🌾 I am a Farmer", labelHi: "🌾 मैं किसान हूँ", url: "/schemes?category=agriculture" },
+            { labelEn: "🎓 I am a Student", labelHi: "🎓 मैं छात्र हूँ", url: "/schemes?category=education" },
+            { labelEn: "👩 Women Schemes", labelHi: "👩 महिला कल्याण", url: "/schemes?category=women_empowerment" },
+          ],
+        };
+      }
+    }
+
+    // 3. Occupation: Farmer / Agriculture / Kisan
+    if (
+      qLower.includes("farmer") ||
+      qLower.includes("kisan") ||
+      qLower.includes("किसान") ||
+      qLower.includes("kheti") ||
+      qLower.includes("खेती") ||
+      qLower.includes("acre") ||
+      qLower.includes("एकड़") ||
+      qLower.includes("land") ||
+      qLower.includes("ज़मीन") ||
+      qLower.includes("जमीन")
+    ) {
+      return {
+        id: "msg_" + Date.now(),
+        sender: "assistant",
+        contentEn: `Here are the primary verified welfare schemes for **Farmers & Cultivators**:
+
+1. **PM-KISAN (Pradhan Mantri Kisan Samman Nidhi):**
+   - **Benefit:** ₹6,000 per year directly to your Aadhaar-linked bank account in 3 equal instalments of ₹2,000.
+   - **Mandatory Criteria:** Must own cultivable land in your name; land record (Khasra-Khatoni) must be in State Bhulekh; family must not pay Income Tax or hold constitutional posts.
+   - *(In Madhya Pradesh: Coupled with **MP-CM Kisan Kalyan**, giving you a total of **₹12,000/year**!)*
+
+2. **PM Fasal Bima Yojana (PMFBY):**
+   - **Benefit:** Complete insurance coverage against drought, flood, pests, and unseasonal rain at minimal farmer premium (1.5% - 2%).
+
+3. **Solar Agriculture Pump Grant (PM-KUSUM):**
+   - **Benefit:** Up to 90% government grant for standalone solar irrigation pumps.
+
+4. **Kisan Credit Card (KCC):**
+   - **Benefit:** Concessional short-term crop loans up to ₹3 Lakh at an effective interest rate of only 4%.
+
+*Would you like to know the required documents or start preparing your application?*`,
+        contentHi: `**किसानों एवं अन्नदाताओं के लिए प्रमुख सत्यापित योजनाएं:**
+
+1. **पीएम-किसान (प्रधानमंत्री किसान सम्मान निधि):**
+   - **लाभ:** ₹6,000 प्रति वर्ष (₹2,000 की 3 समान किश्तों में सीधे बैंक खाते में डीबीटी द्वारा)।
+   - **अनिवार्य शर्तें:** आपके नाम पर कृषि भूमि (खसरा-खतौनी) दर्ज होनी चाहिए; परिवार में कोई आयकर दाता या सरकारी पेंशनर (₹10,000+ से अधिक) न हो।
+   - *(मध्य प्रदेश में **मुख्यमंत्री किसान कल्याण योजना** के ₹6,000 मिलाकर कुल **₹12,000 प्रति वर्ष** मिलते हैं!)*
+
+2. **प्रधानमंत्री फसल बीमा योजना (PMFBY):**
+   - **लाभ:** सूखा, ओलावृष्टि, बाढ़ व कीट प्रकोप से फसल क्षति पर पूर्ण आर्थिक सुरक्षा (केवल 1.5% से 2% प्रीमियम पर)।
+
+3. **सोलर कृषि पंप अनुदान (पीएम-कुसुम):**
+   - **लाभ:** खेतों में सोलर सिंचाई पंप लगाने हेतु 90% तक सरकारी अनुदान।
+
+4. **किसान क्रेडिट कार्ड (KCC):**
+   - **लाभ:** 4% की रियायती ब्याज दर पर ₹3 लाख तक का कृषि ऋण।
+
+*क्या आप आवश्यक दस्तावेजों की सूची देखना चाहते हैं?*`,
+        timestamp: new Date().toISOString(),
+        sources: [
+          {
+            title: "Department of Agriculture & Farmers Welfare (pmkisan.gov.in)",
+            url: "https://pmkisan.gov.in/",
+            lastChecked: "2026-10-31",
+          },
+        ],
+        suggestedActions: [
+          { labelEn: "Required Farmer Documents", labelHi: "आवश्यक दस्तावेज़ सूची", url: "/documents" },
+          { labelEn: "Explore Agriculture Schemes", labelHi: "कृषि योजनाएं देखें", url: "/schemes?category=agriculture" },
+        ],
+      };
+    }
+
+    // 4. Occupation: Student / Education / Scholarship
+    if (
+      qLower.includes("student") ||
+      qLower.includes("scholarship") ||
+      qLower.includes("छात्र") ||
+      qLower.includes("विद्यार्थी") ||
+      qLower.includes("छात्रवृत्ति") ||
+      qLower.includes("college") ||
+      qLower.includes("school") ||
+      qLower.includes("padhai") ||
+      qLower.includes("पढ़ाई") ||
+      qLower.includes("fees")
+    ) {
+      return {
+        id: "msg_" + Date.now(),
+        sender: "assistant",
+        contentEn: `Here are the top government schemes for **Students & Higher Education**:
+
+1. **Post-Matric Scholarship Schemes:**
+   - **Benefit:** 100% reimbursement of tuition fees + monthly maintenance allowance for SC, ST, OBC, and EWS students enrolled in recognized colleges.
+
+2. **Mukhyamantri Medhavi Vidyarthi Yojana (MMVY - MP):**
+   - **Benefit:** The State Government pays 100% of college tuition fees for undergraduate engineering (JEE), medical (NEET), law (CLAT), or degree programs.
+   - **Criteria:** 70%+ in 12th Board (MP Board) or 85%+ (CBSE/ICSE); annual family income < ₹6 Lakh.
+
+3. **Mukhya Mantri Sikho Kamao Yojana (MMSKY):**
+   - **Benefit:** Paid industrial on-the-job training with a monthly government stipend of ₹8,000 to ₹10,000.
+
+4. **Free Laptop / Scooty Incentive Scheme:**
+   - **Benefit:** ₹25,000 cash grant for purchasing a laptop for top rankers (75%+ marks) in 12th board exams.
+
+*To check your exact scholarship category, let me know your course, state, and approximate 12th percentage!*`,
+        contentHi: `**विद्यार्थियों एवं उच्च शिक्षा के लिए प्रमुख योजनाएं:**
+
+1. **पोस्ट-मैट्रिक छात्रवृत्ति योजना:**
+   - **लाभ:** अनुसूचित जाति, जनजाति व पिछड़ा वर्ग के छात्रों की कॉलेज फीस की 100% प्रतिपूर्ति व मासिक भत्ता।
+
+2. **मुख्यमंत्री मेधावी विद्यार्थी योजना (MMVY):**
+   - **लाभ:** इंजीनियरिंग (JEE), मेडिकल (NEET), कानून (CLAT) या डिग्री कॉलेज की पूरी ट्यूशन फीस सरकार द्वारा वहन।
+   - **शर्तें:** 12वीं में 70% (म.प्र. बोर्ड) या 85% (CBSE); पारिवारिक वार्षिक आय ₹6 लाख से कम।
+
+3. **मुख्यमंत्री सीखो कमाओ योजना (MMSKY):**
+   - **लाभ:** कौशल प्रशिक्षण के साथ ₹8,000 से ₹10,000 प्रतिमाह स्टाइपेंड।
+
+4. **लैपटॉप प्रोत्साहन योजना:**
+   - **लाभ:** 12वीं में 75% से अधिक अंक लाने वाले मेधावी विद्यार्थियों को लैपटॉप क्रय हेतु ₹25,000 की राशि।
+
+*अपनी सटीक छात्रवृत्ति जानने हेतु अपनी कक्षा, राज्य और 12वीं के प्रतिशत बताएं!*`,
+        timestamp: new Date().toISOString(),
+        sources: [
+          {
+            title: "National Scholarship Portal & MP Higher Education",
+            url: "https://scholarships.gov.in/",
+            lastChecked: "2026-10-31",
+          },
+        ],
+        suggestedActions: [
+          { labelEn: "Explore Education Schemes", labelHi: "शिक्षा योजनाएं देखें", url: "/schemes?category=education" },
+        ],
+      };
+    }
+
+    // 5. Women Welfare / Ladli Behna / Mahila
+    if (
+      qLower.includes("women") ||
+      qLower.includes("woman") ||
+      qLower.includes("mahila") ||
+      qLower.includes("महिला") ||
+      qLower.includes("ladli") ||
+      qLower.includes("लाड़ली") ||
+      qLower.includes("behna") ||
+      qLower.includes("बहना") ||
+      qLower.includes("maternity") ||
+      qLower.includes("गृहिणी") ||
+      qLower.includes("housewife")
+    ) {
+      return {
+        id: "msg_" + Date.now(),
+        sender: "assistant",
+        contentEn: `Here are the top schemes for **Women & Mothers**:
+
+1. **MP Mukhyamantri Ladli Behna Yojana:**
+   - **Benefit:** ₹1,250 per month credited directly to the woman's personal DBT bank account on the 10th of every month.
+   - **Eligibility:** Married/widowed/divorced woman residing in MP, age 21 to 60 years, annual family income under ₹2.5 Lakh, less than 5 acres of agricultural land, and family must not own a 4-wheeler.
+
+2. **Pradhan Mantri Matru Vandana Yojana (PMMVY):**
+   - **Benefit:** ₹5,000 direct financial grant in instalments for pregnant women and lactating mothers for the first living child.
+
+3. **Lakhpati Didi (NRLM Self-Help Groups):**
+   - **Benefit:** Zero-interest microcredit loans, enterprise mentorship, and digital financial tools for rural women SHG members.
+
+4. **Pradhan Mantri Ujjwala Yojana 2.0:**
+   - **Benefit:** Free LPG gas connection with first cylinder and stove free, plus ongoing subsidised refills.`,
+        contentHi: `**महिलाओं एवं बहनों के लिए प्रमुख सरकारी योजनाएं:**
+
+1. **मध्य प्रदेश मुख्यमंत्री लाड़ली बहना योजना:**
+   - **लाभ:** पात्र महिला के निजी बैंक खाते में प्रतिमाह ₹1,250 की आर्थिक सहायता (हर माह की 10 तारीख को डीबीटी द्वारा)।
+   - **पात्रता:** म.प्र. की स्थानीय निवासी, आयु 21 से 60 वर्ष, पारिवारिक वार्षिक आय ₹2.5 लाख से कम, परिवार के पास 5 एकड़ से कम कृषि भूमि हो व परिवार में कोई चार पहिया वाहन न हो।
+
+2. **प्रधानमंत्री मातृ वंदना योजना (PMMVY):**
+   - **लाभ:** गर्भवती एवं स्तनपान कराने वाली माताओं को प्रथम जीवित संतान पर ₹5,000 की मातृत्व सहायता राशि।
+
+3. **लखपति दीदी (आजीविका मिशन):**
+   - **लाभ:** स्व-सहायता समूहों की ग्रामीण महिलाओं को बिना ब्याज ऋण एवं व्यवसाय शुरू करने हेतु प्रशिक्षण।
+
+4. **प्रधानमंत्री उज्ज्वला योजना 2.0:**
+   - **लाभ:** बीपीएल एवं गरीब परिवारों की महिलाओं को निःशुल्क गैस कनेक्शन, चूल्हा व पहला भरा सिलेंडर मुफ्त।`,
+        timestamp: new Date().toISOString(),
+        sources: [
+          {
+            title: "cmladlibehna.mp.gov.in & Ministry of WCD",
+            url: "https://cmladlibehna.mp.gov.in/",
+            lastChecked: "2026-10-31",
+          },
+        ],
+        suggestedActions: [
+          { labelEn: "Ladli Behna Requirements", labelHi: "लाड़ली बहना आवश्यक शर्तें", url: "/schemes/scheme_mp_ladli_behna" },
+          { labelEn: "Explore Women Schemes", labelHi: "महिला कल्याण योजनाएं", url: "/schemes?category=women_empowerment" },
+        ],
+      };
+    }
+
+    // 6. Housing / Pucca House / PMAY
+    if (
+      qLower.includes("house") ||
+      qLower.includes("housing") ||
+      qLower.includes("makan") ||
+      qLower.includes("मकान") ||
+      qLower.includes("ghar") ||
+      qLower.includes("घर") ||
+      qLower.includes("pmay") ||
+      qLower.includes("आवास")
+    ) {
+      return {
+        id: "msg_" + Date.now(),
+        sender: "assistant",
+        contentEn: `Here are the details for government **Housing & Shelter Schemes**:
+
+- **PMAY-Gramin (Rural Housing):**
+  - **Benefit:** Direct grant of ₹1,20,000 (plain areas) or ₹1,30,000 (hilly/tribal areas) released in stages directly to your bank account to build a pucca house.
+  - **Additional Perks:** 90–95 days of unskilled labour wages under MGNREGA (~₹20,000) + ₹12,000 toilet incentive under Swachh Bharat Mission.
+  - **Key Criteria:** Family must not currently own a pucca house anywhere in India; must live in a kutcha / dilapidated house; annual household income below ₹1.5 Lakh.
+
+- **PMAY-Urban (City Housing):**
+  - **Benefit:** Credit-Linked Subsidy Scheme (CLSS) offering up to ₹2.67 Lakh upfront interest subsidy on home loans.`,
+        contentHi: `**प्रधानमंत्री आवास योजना (PMAY) विवरण:**
+
+- **पीएमएवाई-ग्रामीण (ग्रामीण आवास):**
+  - **लाभ:** पक्का मकान बनाने हेतु ₹1,20,000 (मैदानी क्षेत्र) या ₹1,30,000 (पहाड़ी/दुर्गम क्षेत्र) की सीधी आर्थिक सहायता।
+  - **अतिरिक्त लाभ:** मनरेगा के तहत 90-95 दिनों की मजदूरी (~₹20,000) + स्वच्छ भारत मिशन से शौचालय निर्माण हेतु ₹12,000।
+  - **प्रमुख शर्तें:** पूरे भारत में परिवार के पास कोई पक्का मकान न हो; कच्चे मकान में निवास करते हों; पारिवारिक वार्षिक आय ₹1.5 लाख से कम हो।
+
+- **पीएमएवाई-शहरी (शहरी आवास):**
+  - **लाभ:** होम लोन के ब्याज पर ₹2.67 लाख तक की सब्सिडी।`,
+        timestamp: new Date().toISOString(),
+        sources: [
+          {
+            title: "Ministry of Rural Development (AwaasSoft)",
+            url: "https://pmayg.nic.in/",
+            lastChecked: "2026-10-31",
+          },
+        ],
+        suggestedActions: [
+          { labelEn: "PMAY-G Scheme Details", labelHi: "पीएम आवास योजना विवरण", url: "/schemes/scheme_central_pmay_g" },
+        ],
+      };
+    }
+
+    // 7. Health / Medical / Ayushman / Hospital
+    if (
+      qLower.includes("health") ||
+      qLower.includes("medical") ||
+      qLower.includes("hospital") ||
+      qLower.includes("ayushman") ||
+      qLower.includes("आयुष्मान") ||
+      qLower.includes("bimar") ||
+      qLower.includes("बीमारी") ||
+      qLower.includes("इलाज") ||
+      qLower.includes("दवा")
+    ) {
+      return {
+        id: "msg_" + Date.now(),
+        sender: "assistant",
+        contentEn: `Here are the details for government **Healthcare & Medical Coverage**:
+
+- **Ayushman Bharat PM-JAY (Pradhan Mantri Jan Arogya Yojana):**
+  - **Benefit:** ₹5,00,000 free cashless hospital treatment per family per year across 27,000+ empaneled public and private hospitals nationwide.
+  - **Universal Senior Citizen Expansion (2024+):** Every senior citizen aged **70 years and above** is now eligible for an exclusive ₹5 Lakh top-up Ayushman cover, **regardless of family income**!
+  - **Required Documents:** Aadhaar Card and active Ration Card / Samagra ID (for e-KYC verification).`,
+        contentHi: `**आयुष्मान भारत योजना (PM-JAY) स्वास्थ्य सुरक्षा विवरण:**
+
+- **आयुष्मान भारत स्वास्थ्य बीमा:**
+  - **लाभ:** प्रति परिवार प्रति वर्ष ₹5,00,000 तक का निःशुल्क कैशलेस अस्पताल इलाज (देश भर के 27,000+ सरकारी व निजी अस्पतालों में मान्य)।
+  - **70+ वरिष्ठ नागरिकों हेतु नया नियम:** 70 वर्ष या उससे अधिक आयु के सभी वरिष्ठ नागरिकों को आय सीमा के बिना निःशुल्क आयुष्मान कार्ड दिया जा रहा है!
+  - **आवश्यक दस्तावेज़:** आधार कार्ड और राशन कार्ड / समग्र आईडी (ई-केवाईसी हेतु)।`,
+        timestamp: new Date().toISOString(),
+        sources: [
+          {
+            title: "National Health Authority (pmjay.gov.in)",
+            url: "https://pmjay.gov.in/",
+            lastChecked: "2026-10-31",
+          },
+        ],
+        suggestedActions: [
+          { labelEn: "Ayushman Card Details", labelHi: "आयुष्मान कार्ड विवरण", url: "/schemes/scheme_central_ab_pmjay" },
+        ],
+      };
+    }
+
+    // 8. Eligibility Screening Query (STRICT GUEST GUARD)
     if (
       qLower.includes("eligible") ||
       qLower.includes("पात्र") ||
       qLower.includes("qualification") ||
       qLower.includes("which scheme") ||
-      qLower.includes("कौन सी योजना")
+      qLower.includes("कौन सी योजना") ||
+      qLower.includes("can i get") ||
+      qLower.includes("मुझे क्या मिलेगा")
     ) {
+      if (isGuest) {
+        return {
+          id: "msg_" + Date.now(),
+          sender: "assistant",
+          contentEn: `Under SAHAYAK's strict transparency rules, eligibility is evaluated by a **100% deterministic rules engine** mapped to official government circulars — **we never guess legal eligibility without verified facts**.
+
+Since you are currently in **Guest Mode**, your personal records (such as land holding, income, age, and state) have not been entered yet.
+
+To check which schemes you qualify for, please share:
+1. 📍 **Which State do you reside in?**
+2. 💼 **What is your occupation?** (e.g. Farmer with land, Student, Homemaker, Senior citizen)
+3. 💰 **What is your approximate annual household income?** (e.g. Under ₹1.5L, ₹2.5L, ₹5L)
+
+*Once you share these basic facts, I will evaluate the exact official criteria for you instantly!*`,
+          contentHi: `सहायक (SAHAYAK) के पारदर्शी नियमों के अनुसार, पात्रता का निर्धारण आधिकारिक सरकारी आदेशों पर आधारित **100% सटीक नियम इंजन** द्वारा होता है — **हम बिना तथ्यों के कभी कोई अनुमान नहीं लगाते**।
+
+चूँकि आप वर्तमान में **अतिथि (Guest) मोड** में हैं, आपकी कोई भी व्यक्तिगत जानकारी (जैसे भूमि, आय, आयु और राज्य) अभी दर्ज नहीं है।
+
+आप किन योजनाओं के पात्र हैं, यह जानने हेतु कृपया मुझे बताएं:
+1. 📍 **आप किस राज्य में रहते हैं?**
+2. 💼 **आपका व्यवसाय क्या है?** (जैसे भूमिधारक किसान, छात्र, गृहिणी, वरिष्ठ नागरिक)
+3. 💰 **आपके परिवार की अनुमानित वार्षिक आय कितनी है?** (जैसे ₹1.5 लाख से कम, ₹2.5 लाख आदि)
+
+*जैसे ही आप ये 3 बातें बताएंगे, मैं तुरंत सरकारी नियमों के अनुसार आपकी पात्रता जांच दूंगा!*`,
+          timestamp: new Date().toISOString(),
+          sources: [
+            {
+              title: "SAHAYAK Deterministic Rules Engine (Zero AI Hallucination Invariant)",
+              url: "https://services.india.gov.in/",
+              lastChecked: "2026-10-31",
+            },
+          ],
+          suggestedActions: [
+            { labelEn: "🌾 I am a Farmer with land", labelHi: "🌾 मैं किसान हूँ", url: "/schemes?category=agriculture" },
+            { labelEn: "🎓 I am a Student", labelHi: "🎓 मैं छात्र हूँ", url: "/schemes?category=education" },
+            { labelEn: "👩 Woman Applicant", labelHi: "👩 महिला आवेदक", url: "/schemes?category=women_empowerment" },
+          ],
+        };
+      }
+
       return this.handleEligibilityQuery(profile, schemes, language);
     }
 
-    // 2. Document requirement question
+    // 9. Document Requirements Query
     if (
       qLower.includes("document") ||
       qLower.includes("कागज़") ||
@@ -44,7 +478,7 @@ export class AssistantRAGEngine {
       return this.handleDocumentQuery(query, schemes, language);
     }
 
-    // 3. Application process question
+    // 10. Application Process Query
     if (
       qLower.includes("apply") ||
       qLower.includes("आवेदन") ||
@@ -56,136 +490,58 @@ export class AssistantRAGEngine {
       return this.handleApplicationQuery(query, schemes, language);
     }
 
-    // 4. Unknown income / near-threshold question
-    if (
-      qLower.includes("income") ||
-      qLower.includes("आय") ||
-      qLower.includes("unknown") ||
-      qLower.includes("नहीं पता") ||
-      qLower.includes("kamai")
-    ) {
-      return {
-        id: "msg_" + Date.now(),
-        sender: "assistant",
-        contentEn: `If your exact household income is not known, SAHAYAK allows you to select an approximate income range for initial screening. 
-
-**Important Rules Regarding Income:**
-1. A self-reported estimate is only used for preliminary discovery.
-2. Official government sanctioning requires a certified Income Certificate issued by your local Tehsildar / Revenue Authority or an active BPL / Priority Ration Card.
-3. If your estimated range crosses a scheme threshold (for example, ₹2.5 Lakh for Ladli Behna or ₹1.5 Lakh for PMAY-G), our rules engine marks the result as **"More Information Required"** rather than assuming you are ineligible.
-
-You can upload your official Income Certificate in the **Document Vault** to verify your details.`,
-        contentHi: `यदि आपकी सटीक पारिवारिक आय ज्ञात नहीं है, तो सहायक (SAHAYAK) आपको प्रारंभिक जांच के लिए एक अनुमानित आय सीमा चुनने की अनुमति देता है।
-
-**आय संबंधी महत्वपूर्ण नियम:**
-1. स्व-घोषित अनुमान केवल प्रारंभिक योजना खोज के लिए उपयोग किया जाता है।
-2. आधिकारिक सरकारी लाभ प्राप्त करने के लिए स्थानीय तहसीलदार / राजस्व अधिकारी द्वारा जारी प्रमाणित आय प्रमाण पत्र या सक्रिय राशन कार्ड आवश्यक होता है।
-3. यदि आपका अनुमानित दायरा योजना की सीमा (जैसे लाड़ली बहना के लिए ₹2.5 लाख या पीएमएवाई-जी के लिए ₹1.5 लाख) के आसपास है, तो हमारा नियम इंजन आपको अपात्र मानने के बजाय **"अतिरिक्त जानकारी आवश्यक"** दिखाता है।
-
-सत्यापन के लिए आप अपना आय प्रमाण पत्र **दस्तावेज़ वॉल्ट** में अपलोड कर सकते हैं।`,
-        timestamp: new Date().toISOString(),
-        sources: [
-          {
-            title: "Ministry of Rural Development & State Revenue Guidelines",
-            url: "https://pmayg.nic.in/",
-            lastChecked: "2026-10-15",
-          },
-        ],
-        suggestedActions: [
-          { labelEn: "Upload Income Certificate", labelHi: "आय प्रमाण पत्र अपलोड करें", url: "/documents" },
-          { labelEn: "Update Profile Facts", labelHi: "प्रोफ़ाइल विवरण अपडेट करें", url: "/profile" },
-        ],
-      };
-    }
-
-    // 5. Application rejection / correction / grievance question
-    if (
-      qLower.includes("reject") ||
-      qLower.includes("अस्वीकृत") ||
-      qLower.includes("निरस्त") ||
-      qLower.includes("correct") ||
-      qLower.includes("सुधार") ||
-      qLower.includes("grivance") ||
-      qLower.includes("शिकायत")
-    ) {
-      return {
-        id: "msg_" + Date.now(),
-        sender: "assistant",
-        contentEn: `**If your government scheme application was rejected or requires correction:**
-
-1. **Check Rejection Reason:** On official portals like PM-KISAN or PMAY-G, check the "Beneficiary Status" page to find the specific rejection code (e.g., Land Record Mismatch, Inactive Bank DBT, or Duplicate Aadhaar).
-2. **Online Correction Window:** Most schemes offer an online correction window (e.g. "Edit Aadhaar Failure Records" or "Name Correction as per Aadhaar" in PM-KISAN Farmer Corner).
-3. **Common Service Centre (CSC) Help:** Visit your local CSC or Village Revenue Officer (Patwari) with your original land records, Aadhaar, and bank passbook.
-4. **Official Grievance Portals:** You can lodge a formal grievance on the central CPGRAMS portal (\`pgportal.gov.in\`) or state CM Helpline (such as MP CM Helpline 181).`,
-        contentHi: `**यदि आपका सरकारी आवेदन अस्वीकृत हुआ है या उसमें सुधार की आवश्यकता है:**
-
-1. **अस्वीकृति का कारण जांचें:** पीएम-किसान या आवास सॉफ्ट पोर्टल पर "लाभार्थी स्थिति (Beneficiary Status)" में जाकर अस्वीकृति का कारण देखें (जैसे खसरा त्रुटि, बैंक खाते में डीबीटी सक्रिय न होना, या नाम का अंतर)।
-2. **ऑनलाइन सुधार सुविधा:** अधिकांश पोर्टलों पर सुधार का विकल्प उपलब्ध रहता है (जैसे पीएम-किसान में 'Edit Aadhaar Failure Records')।
-3. **सीएससी (CSC) या पटवारी से संपर्क:** अपने मूल भूमि दस्तावेज, आधार और बैंक पासबुक लेकर नजदीकी ग्राहक सेवा केंद्र या पटवारी से मिलें।
-4. **आधिकारिक शिकायत निवारण:** आप केंद्रीय CPGRAMS पोर्टल (\`pgportal.gov.in\`) या राज्य के सीएम हेल्पलाइन (जैसे मध्य प्रदेश 181) पर शिकायत दर्ज कर सकते हैं।`,
-        timestamp: new Date().toISOString(),
-        sources: [
-          {
-            title: "National Grievance Redressal Mechanism & Official Portals",
-            url: "https://pgportal.gov.in/",
-            lastChecked: "2026-10-20",
-          },
-        ],
-        escalationRequired: true,
-      };
-    }
-
-    // 6. Specific scheme queries (e.g., Ladli Behna, PM-KISAN, Ayushman, PMAY)
+    // 11. Specific Scheme Check
     for (const s of schemes) {
       if (
         qLower.includes(s.stableSchemeKey.toLowerCase()) ||
         qLower.includes(s.nameEn.toLowerCase()) ||
         qLower.includes(s.nameHi.toLowerCase()) ||
-        (s.stableSchemeKey === "PM-KISAN" && (qLower.includes("kisan") || qLower.includes("किसान"))) ||
+        (s.stableSchemeKey === "PM-KISAN" && (qLower.includes("pmkisan") || qLower.includes("pm kisan"))) ||
         (s.stableSchemeKey === "MP-LADLI-BEHNA" && (qLower.includes("ladli") || qLower.includes("लाड़ली"))) ||
-        (s.stableSchemeKey === "AB-PMJAY" && (qLower.includes("ayushman") || qLower.includes("आयुष्मान") || qLower.includes("health card")))
+        (s.stableSchemeKey === "AB-PMJAY" && (qLower.includes("ayushman") || qLower.includes("आयुष्मान")))
       ) {
-        return this.handleSingleSchemeDetails(s, profile, language);
+        return this.handleSingleSchemeDetails(s, profile, language, isGuest);
       }
     }
 
-    // 7. General fallback with grounded official references
+    // 12. Contextual Conversational Fallback
     return {
       id: "msg_" + Date.now(),
       sender: "assistant",
-      contentEn: `I can assist you with verified criteria, documents, and application steps for major Central and State welfare schemes, including:
-- **PM-KISAN** (Pradhan Mantri Kisan Samman Nidhi)
-- **PMAY-G** (Pradhan Mantri Awaas Yojana - Gramin)
-- **Ayushman Bharat PM-JAY** (Health Insurance up to ₹5 Lakh)
-- **NSAP** (National Old Age Pension Scheme)
-- **MP Mukhyamantri Ladli Behna Yojana** (₹1,250/month for women in MP)
+      contentEn: `I hear you! You asked: *"${q}"*.
 
-Feel free to ask questions like:
-- *"Am I eligible for PM-KISAN?"*
-- *"What documents do I need for Ayushman Card?"*
-- *"How do I apply for Ladli Behna Yojana?"*`,
-      contentHi: `मैं आपको प्रमुख केंद्रीय और राज्य कल्याणकारी योजनाओं के सत्यापित नियमों, आवश्यक कागज़ातों और आवेदन प्रक्रियाओं में मदद कर सकता हूँ:
-- **पीएम-किसान** (प्रधानमंत्री किसान सम्मान निधि)
-- **पीएमएवाई-जी** (प्रधानमंत्री आवास योजना - ग्रामीण)
-- **आयुष्मान भारत पीएम-जय** (₹5 लाख तक का स्वास्थ्य बीमा)
-- **एनएसएपी** (राष्ट्रीय वृद्धावस्था पेंशन योजना)
-- **मध्य प्रदेश लाड़ली बहना योजना** (महिलाओं के लिए ₹1,250 प्रतिमाह)
+As your SAHAYAK GovTech assistant, I can help you with official Central and State welfare programs across:
+- **Agriculture & Farmers** (PM-KISAN ₹6,000, Crop Insurance PMFBY, Solar Pumps)
+- **Higher Education & Scholarships** (College fee reimbursement, MMSKY skill stipends)
+- **Women & Child Welfare** (MP Ladli Behna ₹1,250/mo, Matru Vandana maternity aid)
+- **Housing for All** (PMAY-G ₹1.2 Lakh grant for pucca house)
+- **Healthcare & Hospital Cover** (Ayushman Bharat ₹5 Lakh cashless treatment)
+- **Social Security & Pensions** (Senior citizen, widow, and disability pensions)
 
-आप मुझसे इस तरह के प्रश्न पूछ सकते हैं:
-- *"क्या मैं पीएम-किसान के लिए पात्र हूँ?"*
-- *"आयुष्मान कार्ड के लिए कौन से दस्तावेज़ चाहिए?"*
-- *"लाड़ली बहना योजना में आवेदन कैसे करें?"*`,
+${isGuest ? "To help me give you an exact answer, could you tell me: **Where are you from, and what is your occupation or current need?**" : "Would you like me to evaluate these against your current profile facts?"}`,
+      contentHi: `मैंने आपका प्रश्न समझा: *"${q}"*।
+
+सहायक (SAHAYAK) मंच पर मैं आपको निम्नलिखित क्षेत्रों की सरकारी योजनाओं की आधिकारिक जानकारी दे सकता हूँ:
+- **कृषि एवं किसान कल्याण** (पीएम-किसान ₹6,000, फसल बीमा, सोलर पंप अनुदान)
+- **शिक्षा एवं छात्रवृत्ति** (कॉलेज फीस प्रतिपूर्ति, सीखो-कमाओ योजना)
+- **महिला एवं बाल विकास** (लाड़ली बहना योजना ₹1,250/माह, मातृत्व सहायता)
+- **आवास सहायता** (पीएम आवास योजना ₹1.2 लाख अनुदान)
+- **स्वास्थ्य सुरक्षा** (आयुष्मान भारत ₹5 लाख तक मुफ्त अस्पताल इलाज)
+- **सामाजिक सुरक्षा व पेंशन** (वृद्धावस्था, विधवा व दिव्यांग पेंशन)
+
+${isGuest ? "सटीक सहायता हेतु कृपया बताएं: **आप किस राज्य से हैं और आप क्या कार्य करते हैं?**" : "क्या आप अपनी प्रोफ़ाइल के अनुसार पात्रता जांचना चाहते हैं?"}`,
       timestamp: new Date().toISOString(),
       sources: [
         {
-          title: "National Government Services Portal & State Gazette",
+          title: "National Government Services Portal (India.gov.in)",
           url: "https://services.india.gov.in/",
-          lastChecked: "2026-10-25",
+          lastChecked: "2026-10-31",
         },
       ],
       suggestedActions: [
-        { labelEn: "Run Eligibility Check", labelHi: "पात्रता जांचें", url: "/schemes" },
-        { labelEn: "View Document Vault", labelHi: "दस्तावेज़ वॉल्ट देखें", url: "/documents" },
+        { labelEn: "🌾 Explore Farmer Schemes", labelHi: "🌾 किसान योजनाएं", url: "/schemes?category=agriculture" },
+        { labelEn: "🎓 Explore Scholarships", labelHi: "🎓 छात्रवृत्ति योजनाएं", url: "/schemes?category=education" },
+        { labelEn: "👩 Women Welfare Schemes", labelHi: "👩 महिला कल्याण", url: "/schemes?category=women_empowerment" },
       ],
     };
   }
@@ -258,45 +614,58 @@ Feel free to ask questions like:
     schemes: Scheme[],
     language: "en" | "hi"
   ): AssistantMessage {
-    const docMap: Record<string, { en: string; hi: string }> = {
-      aadhaar_card: { en: "Aadhaar Card (Supporting ID - biometric unmasked)", hi: "आधार कार्ड (पहचान हेतु)" },
-      bank_passbook: { en: "Bank Passbook with active DBT / Aadhaar seeding", hi: "डीबीटी/आधार लिंक बैंक पासबुक" },
-      income_certificate: { en: "Income Certificate issued by Revenue Authority / Tehsildar", hi: "राजस्व अधिकारी/तहसीलदार द्वारा जारी आय प्रमाण पत्र" },
-      domicile_certificate: { en: "Domicile / State Residence Certificate", hi: "मूल निवास प्रमाण पत्र" },
-      land_record: { en: "Land Record (Khasra-Khatoni / RoR)", hi: "भूमि अभिलेख (खसरा-खतौनी / भू-अभिलेख)" },
-      caste_certificate: { en: "Caste / Category Certificate (if applicable)", hi: "जाति / श्रेणी प्रमाण पत्र (यदि लागू हो)" },
-    };
-
     return {
       id: "msg_" + Date.now(),
       sender: "assistant",
-      contentEn: `**Commonly Required Documents for Government Schemes:**
+      contentEn: `**Commonly Required Documents for Government Welfare Schemes:**
 
-1. **Identity & Address:** Aadhaar Card, Voter ID, or Domicile Certificate.
-2. **Bank Details:** Bank Passbook showing Account Number & IFSC code with active Direct Benefit Transfer (DBT) enabled.
-3. **Income Proof:** Official Income Certificate from the Tehsildar (required for PMAY-G, Ladli Behna, NSAP).
-4. **Land Records:** Current Khasra-Khatoni revenue extract (mandatory for PM-KISAN).
+1. 🆔 **Identity & Domicile:**
+   - **Aadhaar Card** (Linked with mobile number for OTP e-KYC).
+   - **Domicile / Residence Certificate** (issued by local Tehsildar or Revenue Authority).
 
-You can upload your documents in the **Document Vault**. Our system extracts details as an unverified draft and asks for your review before saving.`,
-      contentHi: `**सरकारी योजनाओं के लिए सामान्यतः आवश्यक दस्तावेज़:**
+2. 🏦 **Direct Benefit Transfer (DBT) Bank Account:**
+   - Active bank savings account with **NPCI Aadhaar seeding** enabled.
+   - Clear copy of Bank Passbook showing Account Number & IFSC code.
 
-1. **पहचान एवं निवास:** आधार कार्ड, मतदाता पहचान पत्र, या मूल निवास प्रमाण पत्र।
-2. **बैंक खाता विवरण:** बैंक पासबुक (खाता संख्या और IFSC कोड स्पष्ट हो) जिसमें डीबीटी (DBT) सक्रिय हो।
-3. **आय प्रमाण:** तहसीलदार द्वारा जारी आधिकारिक आय प्रमाण पत्र (पीएमएवाई-जी, लाड़ली बहना, वृद्धावस्था पेंशन हेतु आवश्यक)।
-4. **भूमि रिकॉर्ड:** वर्तमान खसरा-खतौनी नकल (पीएम-किसान योजना के लिए अनिवार्य)।
+3. 💰 **Income & Category Proof:**
+   - **Income Certificate** for current financial year issued by authorized Revenue Authority.
+   - **Ration Card** (BPL / Antyodaya / Priority Household card).
+   - Caste Certificate (SC/ST/OBC) where affirmative benefits apply.
 
-आप अपने दस्तावेज़ **दस्तावेज़ वॉल्ट** में अपलोड कर सकते हैं। हमारी प्रणाली विवरण को एक प्रारूप के रूप में निकालती है और आपकी पुष्टि के बाद ही सहेजती है।`,
+4. 🌾 **Land Records (for Farmers):**
+   - Current **Khasra-Khatoni** extract showing landholding in hectares.
+
+*You can securely organize all these in your SAHAYAK Document Vault before applying.*`,
+      contentHi: `**सरकारी योजनाओं के लिए अनिवार्य दस्तावेज़ चेकलिस्ट:**
+
+1. 🆔 **पहचान एवं निवास प्रमाण:**
+   - **आधार कार्ड** (ई-केवाईसी हेतु मोबाइल नंबर से लिंक)।
+   - **मूल निवास प्रमाण पत्र** (तहसीलदार / राजस्व अधिकारी द्वारा जारी)।
+
+2. 🏦 **डीबीटी (DBT) सक्रिय बैंक खाता:**
+   - बैंक खाता जिसमें **एनपीसीआई (NPCI) आधार सीडिंग** सक्रिय हो ताकि सरकारी राशि सीधे खाते में आ सके।
+   - बैंक पासबुक की स्पष्ट प्रति (खाता संख्या व IFSC कोड सहित)।
+
+3. 💰 **आय एवं श्रेणी प्रमाण:**
+   - चालू वित्तीय वर्ष का आधिकारिक **आय प्रमाण पत्र**।
+   - **राशन कार्ड** (बीपीएल / अंत्योदय / प्राथमिकता परिवार)।
+   - जाति प्रमाण पत्र (आरक्षित श्रेणी लाभ हेतु)।
+
+4. 🌾 **भू-अभिलेख (किसानों हेतु):**
+   - वर्तमान **खसरा-खतौनी नकल** (भू-अभिलेख पोर्टल से प्रमाणित)।
+
+*आप आवेदन से पूर्व इन सभी को सहायक दस्तावेज़ वॉल्ट में सुरक्षित रख सकते हैं।*`,
       timestamp: new Date().toISOString(),
       sources: [
         {
           title: "Ministry of Electronics and Information Technology (MeitY) & UIDAI",
           url: "https://uidai.gov.in/",
-          lastChecked: "2026-10-25",
+          lastChecked: "2026-10-31",
         },
       ],
       suggestedActions: [
         { labelEn: "Open Document Vault", labelHi: "दस्तावेज़ वॉल्ट खोलें", url: "/documents" },
-        { labelEn: "Download Checklist PDF", labelHi: "चेकलिस्ट PDF डाउनलोड करें", url: "/documents" },
+        { labelEn: "Explore All Schemes", labelHi: "सभी योजनाएं देखें", url: "/schemes" },
       ],
     };
   }
@@ -309,30 +678,28 @@ You can upload your documents in the **Document Vault**. Our system extracts det
     return {
       id: "msg_" + Date.now(),
       sender: "assistant",
-      contentEn: `**Step-by-Step Application Guidance:**
+      contentEn: `**Step-by-Step Citizen Application Guidance:**
 
-1. **Select Scheme:** Choose your scheme from the SAHAYAK Scheme Discovery catalog.
-2. **Review Eligibility:** Review the deterministic conditions to make sure mandatory requirements are satisfied.
-3. **Prepare Required Documents:** Check the document checklist in your Document Vault.
-4. **Use Application Preparation Agent:** SAHAYAK will map your verified profile facts to the official portal fields so you don't have to re-type information.
-5. **Field Review & Self-Declaration:** Inspect every mapped value and manually enter any missing fields.
-6. **Citizen-Controlled Submission:** Complete authentication, CAPTCHA, and final submission yourself on the official portal.
-7. **Record Reference for Tracking:** Save your reference acknowledgement number in SAHAYAK to track timeline updates.`,
+1. 🔎 **Discover & Match:** Browse SAHAYAK to identify schemes relevant to your state, occupation, and family income.
+2. 📋 **Deterministic Eligibility Check:** Ensure all mandatory statutory criteria are met.
+3. 📁 **Prepare Documents:** Verify that required documents (Aadhaar, DBT Bank Passbook, Income Certificate) are ready.
+4. ⚙️ **Application Preparation Agent:** SAHAYAK pre-maps your verified facts to official form fields so you don't repeat manual data entry.
+5. 🌐 **Official Portal Submission:** Click to open the official government portal (e.g. \`pmkisan.gov.in\`, \`cmladlibehna.mp.gov.in\`). You complete authentication and final submission yourself.
+6. 🔖 **Track Progress:** Save your official acknowledgment/reference number in SAHAYAK to monitor your application stage timeline.`,
       contentHi: `**चरणबद्ध आवेदन मार्गदर्शन:**
 
-1. **योजना चुनें:** सहायक योजना सूची से अपनी संबंधित योजना चुनें।
-2. **पात्रता की समीक्षा करें:** सुनिश्चित करें कि सभी अनिवार्य शर्तें पूरी हो रही हैं।
-3. **कागज़ात तैयार रखें:** दस्तावेज़ वॉल्ट में योजना अनुसार चेकलिस्ट देखें।
-4. **आवेदन तैयारी सहायक का उपयोग:** सहायक आपके प्रोफ़ाइल विवरण को सरकारी फॉर्म के फ़ील्ड्स से मिलाएगा ताकि दोबारा लिखना न पड़े।
-5. **समीक्षा एवं स्व-घोषणा:** प्रत्येक विवरण की जांच करें और बची हुई जानकारी स्वयं भरें।
-6. **नागरिक द्वारा सुरक्षित जमा:** पोर्टल पर प्रमाणीकरण, कैप्चा और अंतिम सबमिशन आप स्वयं करें।
-7. **ट्रैकिंग हेतु संदर्भ संख्या दर्ज करें:** रसीद नंबर सहायक में जोड़ें ताकि आप समय पर अपडेट देख सकें।`,
+1. 🔎 **योजना खोजें:** अपनी श्रेणी, राज्य और आय अनुसार उपयुक्त योजना चुनें।
+2. 📋 **पात्रता की जांच:** सुनिश्चित करें कि सभी अनिवार्य सरकारी शर्तें पूरी हैं।
+3. 📁 **कागज़ात तैयार रखें:** आवश्यक दस्तावेज़ (आधार, डीबीटी बैंक खाता, आय प्रमाण पत्र) तैयार रखें।
+4. ⚙️ **आवेदन तैयारी सहायक:** सहायक आपके विवरण को आधिकारिक फॉर्म फ़ील्ड्स से मिलाएगा ताकि दोबारा न भरना पड़े।
+5. 🌐 **आधिकारिक पोर्टल पर जमा:** आधिकारिक सरकारी पोर्टल पर जाएं और प्रमाणीकरण के साथ स्वयं आवेदन जमा करें।
+6. 🔖 **आवेदन ट्रैक करें:** रसीद/संदर्भ संख्या को सहायक में जोड़ें और आवेदन की स्थिति ट्रैक करें।`,
       timestamp: new Date().toISOString(),
       sources: [
         {
           title: "National Portal of India - Citizen Services Flow",
           url: "https://www.india.gov.in/",
-          lastChecked: "2026-10-25",
+          lastChecked: "2026-10-31",
         },
       ],
       suggestedActions: [
@@ -345,13 +712,17 @@ You can upload your documents in the **Document Vault**. Our system extracts det
   private static handleSingleSchemeDetails(
     scheme: Scheme,
     profile: CitizenProfile,
-    language: "en" | "hi"
+    language: "en" | "hi",
+    isGuest: boolean = false
   ): AssistantMessage {
     const rule = store.getRuleVersion(scheme.activeRuleVersionId);
     let assessmentSummaryEn = "";
     let assessmentSummaryHi = "";
 
-    if (rule) {
+    if (isGuest) {
+      assessmentSummaryEn = "You are currently viewing as a **Guest**. To evaluate your statutory eligibility, share your State, occupation, and income with the assistant.";
+      assessmentSummaryHi = "आप वर्तमान में **अतिथि (Guest)** के रूप में देख रहे हैं। अपनी पात्रता जांचने हेतु सहायक को अपना राज्य, व्यवसाय और आय बताएं।";
+    } else if (rule) {
       const assessment = RulesEngine.evaluateScheme({
         profile,
         ruleVersion: rule,
@@ -384,7 +755,7 @@ ${scheme.requiredDocuments.map((d) => `- ${d.replace("_", " ").toUpperCase()}`).
 
 **Application Route:** ${scheme.applicationRouteDescriptionEn}
 
-**Official Portal:** [${scheme.officialInfoUrl}](${scheme.officialInfoUrl})`,
+**Official Government Portal:** [${scheme.officialInfoUrl}](${scheme.officialInfoUrl})`,
       contentHi: `### ${scheme.nameHi}
 
 **योजना का लाभ:** ${scheme.benefitSummaryHi}
@@ -396,13 +767,13 @@ ${scheme.requiredDocuments.map((d) => `- ${d.replace("_", " ").toUpperCase()}`).
 
 **आवेदन का माध्यम:** ${scheme.applicationRouteDescriptionHi}
 
-**आधिकारिक पोर्टल:** [${scheme.officialInfoUrl}](${scheme.officialInfoUrl})`,
+**आधिकारिक सरकारी पोर्टल:** [${scheme.officialInfoUrl}](${scheme.officialInfoUrl})`,
       timestamp: new Date().toISOString(),
       sources: [
         {
           title: `${scheme.nameEn} Official Portal & Gazette`,
           url: scheme.officialInfoUrl,
-          lastChecked: rule?.lastVerifiedAt || "2026-10-25",
+          lastChecked: rule?.lastVerifiedAt || "2026-10-31",
         },
       ],
       suggestedActions: [

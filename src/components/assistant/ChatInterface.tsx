@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import { useI18n } from "@/lib/i18n";
+import { useAuth } from "@/lib/auth/authContext";
 import { VoiceController } from "./VoiceController";
 import { AssistantMessage } from "@/lib/assistant/ragEngine";
 import { InlineQuestionWidget, WidgetQuestion } from "./InlineQuestionWidget";
@@ -15,19 +16,51 @@ import {
   VolumeX,
   AlertTriangle,
   ArrowRight,
+  ShieldCheck,
 } from "lucide-react";
 import Link from "next/link";
 
 export function ChatInterface() {
   const { t, language } = useI18n();
-  const [messages, setMessages] = useState<AssistantMessage[]>([
-    {
-      id: "initial_welcome",
+  const { isGuest, profile } = useAuth();
+
+  const getInitialMessage = (): AssistantMessage => {
+    if (isGuest) {
+      return {
+        id: "initial_welcome_guest",
+        sender: "assistant",
+        contentEn: `Namaste! 🙏 Welcome to **SAHAYAK**. As a **Guest explorer**, you can discover welfare schemes freely without logging in or entering sensitive documents.
+
+To help me find government schemes tailored to your exact situation, could you tell me:
+1. 📍 **Which State or Union Territory do you live in?** (e.g. Madhya Pradesh, UP, Bihar, Maharashtra...)
+2. 💼 **What is your occupation or current situation?** (Farmer, Student, Homemaker, Self-employed, Daily worker...)
+3. 🎯 **What kind of government support are you looking for?** (Farming grants, Scholarships, Housing, Healthcare, Pension, Women welfare...)
+
+*You can type your answer below or tap any of the quick suggestions!*`,
+        contentHi: `नमस्ते! 🙏 **सहायक (SAHAYAK)** में आपका स्वागत है। एक **अतिथि (Guest)** के रूप में आप बिना किसी पूर्व-पंजीकरण या दस्तावेज़ के सभी कल्याणकारी योजनाओं की खोज कर सकते हैं।
+
+आपके लिए सबसे उपयुक्त सरकारी योजनाएं खोजने हेतु कृपया बताएं:
+1. 📍 **आप किस राज्य या केंद्र शासित प्रदेश में रहते हैं?** (जैसे मध्य प्रदेश, उत्तर प्रदेश, बिहार, राजस्थान...)
+2. 💼 **आप क्या कार्य करते हैं?** (किसान, विद्यार्थी, गृहिणी, स्वरोजगार, दैनिक मजदूर, वरिष्ठ नागरिक...)
+3. 🎯 **आपको किस प्रकार की सरकारी सहायता चाहिए?** (कृषि अनुदान, छात्रवृत्ति, पक्का आवास, स्वास्थ्य सुरक्षा, पेंशन...)
+
+*आप नीचे सीधे लिख सकते हैं या त्वरित सुझावों पर क्लिक कर सकते हैं!*`,
+        timestamp: new Date().toISOString(),
+        sources: [
+          {
+            title: "SAHAYAK Multilingual Citizen Assistance Knowledge Base",
+            url: "https://services.india.gov.in/",
+            lastChecked: "2026-10-31",
+          },
+        ],
+      };
+    }
+
+    return {
+      id: "initial_welcome_user",
       sender: "assistant",
-      contentEn:
-        "Namaste! I am SAHAYAK, your official scheme assistant. Ask me about your eligibility, required documents, or step-by-step application guidance.",
-      contentHi:
-        "नमस्ते! मैं आपका सहायक (SAHAYAK) हूँ। आप मुझसे अपनी पात्रता, आवश्यक कागज़ात या सरकारी योजनाओं में आवेदन प्रक्रिया के बारे में कोई भी प्रश्न पूछ सकते हैं।",
+      contentEn: `Namaste, **${profile?.displayLabel || "Citizen"}**! I am SAHAYAK, your verified welfare assistant. Ask me about your scheme eligibility, required documents, or step-by-step application guidance.`,
+      contentHi: `नमस्ते, **${profile?.displayLabel || "नागरिक"}**! मैं सहायक (SAHAYAK) हूँ — आपका सत्यापित योजना मार्गदर्शक। आप मुझसे अपनी पात्रता, आवश्यक कागज़ात या सरकारी योजनाओं में आवेदन प्रक्रिया के बारे में कोई भी प्रश्न पूछ सकते हैं।`,
       timestamp: new Date().toISOString(),
       sources: [
         {
@@ -36,14 +69,21 @@ export function ChatInterface() {
           lastChecked: "2026-10-31",
         },
       ],
-    },
-  ]);
+    };
+  };
+
+  const [messages, setMessages] = useState<AssistantMessage[]>([getInitialMessage()]);
   const [inputQuery, setInputQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [currentlySpeakingId, setCurrentlySpeakingId] = useState<string | null>(null);
   // Track which message IDs have had their inline questions answered
   const [answeredWidgets, setAnsweredWidgets] = useState<Record<string, boolean>>({});
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  // Update initial message if guest state changes
+  useEffect(() => {
+    setMessages([getInitialMessage()]);
+  }, [isGuest, profile?.id, language]);
 
   // Adaptive inline questions triggered by context
   const ADAPTIVE_QUESTIONS: WidgetQuestion[] = [
@@ -178,7 +218,12 @@ export function ChatInterface() {
       const res = await fetch("/api/assistant/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: text, language }),
+        body: JSON.stringify({
+          query: text,
+          language,
+          isGuest,
+          profileId: isGuest ? "GUEST" : profile?.id,
+        }),
       });
 
       if (res.ok) {
@@ -365,24 +410,67 @@ export function ChatInterface() {
         <span className="text-[10px] uppercase font-bold text-slate-400 shrink-0">
           {t.assistant.quickQuestions}
         </span>
-        <button
-          onClick={() => handleSend(t.assistant.q1)}
-          className="px-2.5 py-1 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-sky-400 whitespace-nowrap text-[11px]"
-        >
-          {t.assistant.q1}
-        </button>
-        <button
-          onClick={() => handleSend(t.assistant.q2)}
-          className="px-2.5 py-1 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-sky-400 whitespace-nowrap text-[11px]"
-        >
-          {t.assistant.q2}
-        </button>
-        <button
-          onClick={() => handleSend(t.assistant.q3)}
-          className="px-2.5 py-1 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-sky-400 whitespace-nowrap text-[11px]"
-        >
-          {t.assistant.q3}
-        </button>
+        {isGuest ? (
+          <>
+            <button
+              onClick={() => handleSend(language === "hi" ? "मैं मध्य प्रदेश से हूँ" : "I am from Madhya Pradesh")}
+              className="px-2.5 py-1 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-sky-400 whitespace-nowrap text-[11px]"
+            >
+              📍 {language === "hi" ? "मध्य प्रदेश" : "Madhya Pradesh"}
+            </button>
+            <button
+              onClick={() => handleSend(language === "hi" ? "मैं किसान हूँ, मेरे पास कृषि भूमि है" : "I am a farmer with agricultural land")}
+              className="px-2.5 py-1 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-sky-400 whitespace-nowrap text-[11px]"
+            >
+              🌾 {language === "hi" ? "किसान (कृषि योजनाएं)" : "Farmer (Agriculture)"}
+            </button>
+            <button
+              onClick={() => handleSend(language === "hi" ? "मैं कॉलेज छात्र हूँ, छात्रवृत्ति चाहिए" : "I am a college student looking for scholarship")}
+              className="px-2.5 py-1 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-sky-400 whitespace-nowrap text-[11px]"
+            >
+              🎓 {language === "hi" ? "छात्र (छात्रवृत्ति)" : "Student (Scholarships)"}
+            </button>
+            <button
+              onClick={() => handleSend(language === "hi" ? "महिलाओं के लिए कौन सी योजनाएं हैं?" : "What welfare schemes are available for women?")}
+              className="px-2.5 py-1 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-sky-400 whitespace-nowrap text-[11px]"
+            >
+              👩 {language === "hi" ? "महिला कल्याण (लाड़ली बहना)" : "Women (Ladli Behna)"}
+            </button>
+            <button
+              onClick={() => handleSend(language === "hi" ? "मुझे पक्का मकान चाहिए (पीएम आवास योजना)" : "I need housing assistance (PMAY-G)")}
+              className="px-2.5 py-1 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-sky-400 whitespace-nowrap text-[11px]"
+            >
+              🏠 {language === "hi" ? "आवास (पीएमएवाई)" : "Housing (PMAY)"}
+            </button>
+            <button
+              onClick={() => handleSend(language === "hi" ? "मुफ्त आयुष्मान स्वास्थ्य कार्ड कैसे बनवाएं?" : "How to get free Ayushman Bharat card?")}
+              className="px-2.5 py-1 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-sky-400 whitespace-nowrap text-[11px]"
+            >
+              🩺 {language === "hi" ? "आयुष्मान कार्ड" : "Ayushman Card"}
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              onClick={() => handleSend(t.assistant.q1)}
+              className="px-2.5 py-1 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-sky-400 whitespace-nowrap text-[11px]"
+            >
+              {t.assistant.q1}
+            </button>
+            <button
+              onClick={() => handleSend(t.assistant.q2)}
+              className="px-2.5 py-1 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-sky-400 whitespace-nowrap text-[11px]"
+            >
+              {t.assistant.q2}
+            </button>
+            <button
+              onClick={() => handleSend(t.assistant.q3)}
+              className="px-2.5 py-1 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-sky-400 whitespace-nowrap text-[11px]"
+            >
+              {t.assistant.q3}
+            </button>
+          </>
+        )}
       </div>
 
       {/* Input Bar */}
