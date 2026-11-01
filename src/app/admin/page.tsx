@@ -606,8 +606,18 @@ export default function AdminPortalPage() {
             </div>
           </div>
 
-          {/* Demo Mode Banner - shown when no API key */}
-          {firecrawlData?.status === "API_KEY_REQUIRED" && (
+          {/* Status Banner - shown based on API key presence */}
+          {firecrawlData?.apiKeyPresent === true ? (
+            <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-900 dark:text-emerald-200 flex items-start space-x-2.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <span className="font-bold block">LIVE MODE — Ready for Ingestion</span>
+                <p className="leading-relaxed">
+                  Firecrawl API key is configured. Live crawling of approved sovereign government domains is enabled. All ingested content enters the staging queue for administrator review before rule commit.
+                </p>
+              </div>
+            </div>
+          ) : (
             <div className="p-4 rounded-2xl bg-sky-500/10 border border-sky-500/20 text-xs text-sky-900 dark:text-sky-200 flex items-start space-x-2.5">
               <Radio className="w-4 h-4 text-sky-600 shrink-0 mt-0.5 animate-pulse" />
               <div className="space-y-1">

@@ -184,9 +184,36 @@ To help me find government schemes tailored to your exact situation, could you t
   const handleWidgetSubmit = async (msgId: string, answers: Record<string, string | number | boolean>) => {
     setAnsweredWidgets((prev) => ({ ...prev, [msgId]: true }));
 
-    // Convert answers to a natural language follow-up query
-    const parts = Object.entries(answers).map(([k, v]) => `${k}: ${v}`);
-    const followUp = `Based on my profile: ${parts.join(", ")}. What schemes am I eligible for?`;
+    // Build clear citizen response handling farmer negation cleanly
+    let followUp = "";
+    const isFarmerAns = answers["is_farmer"];
+    const stateAns = answers["state"];
+
+    if (isFarmerAns === false) {
+      if (language === "hi") {
+        followUp = stateAns
+          ? `मैं किसान नहीं हूँ। मैं ${stateAns} में रहता हूँ। मेरे लिए कौन सी गैर-कृषि कल्याणकारी योजनाएं उपलब्ध हैं?`
+          : `मैं किसान या कृषि मजदूर नहीं हूँ। मेरे लिए कौन सी अन्य सरकारी योजनाएं (जैसे स्वास्थ्य, शिक्षा, आवास, स्वरोजगार) उपलब्ध हैं?`;
+      } else {
+        followUp = stateAns
+          ? `I am not a farmer or agricultural worker. I live in ${stateAns}. What non-agricultural schemes am I eligible for?`
+          : `I am not a farmer or agricultural worker. What other government schemes (such as healthcare, housing, education, or skill training) are available for me?`;
+      }
+    } else if (isFarmerAns === true) {
+      if (language === "hi") {
+        followUp = stateAns
+          ? `हाँ, मैं किसान हूँ और ${stateAns} में रहता हूँ। मेरे लिए कौन सी कृषि व कल्याणकारी योजनाएं हैं?`
+          : `हाँ, मैं किसान / कृषि मजदूर हूँ। मेरे लिए कौन सी सरकारी योजनाएं उपलब्ध हैं?`;
+      } else {
+        followUp = stateAns
+          ? `Yes, I am a farmer residing in ${stateAns}. What agriculture and welfare schemes are available for me?`
+          : `Yes, I am a farmer. What schemes am I eligible for?`;
+      }
+    } else {
+      const parts = Object.entries(answers).map(([k, v]) => `${k}: ${v}`);
+      followUp = `Based on my answers (${parts.join(", ")}), what schemes am I eligible for?`;
+    }
+
     await handleSend(followUp);
   };
 

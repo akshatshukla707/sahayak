@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth/authContext";
 import { EligibilityBadge } from "@/components/scheme/EligibilityBadge";
@@ -26,21 +25,12 @@ import {
 
 export default function CitizenDashboardPage() {
   const { t, language } = useI18n();
-  const { profile, user, isGuest, loginWithProfile } = useAuth();
-  const router = useRouter();
+  const { profile, user, isGuest } = useAuth();
 
   const [schemes, setSchemes] = useState<any[]>([]);
   const [applications, setApplications] = useState<any[]>([]);
   const [documents, setDocuments] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
-
-  // Quick Inline Registration state if guest
-  const [inlineName, setInlineName] = useState("");
-  const [inlinePhone, setInlinePhone] = useState("");
-  const [inlineState, setInlineState] = useState("Madhya Pradesh");
-  const [inlineOccupation, setInlineOccupation] = useState("farmer");
-  const [inlineIncome, setInlineIncome] = useState("95000");
-  const [inlineSubmitting, setInlineSubmitting] = useState(false);
 
   useEffect(() => {
     const loadDashboardData = async () => {
@@ -82,168 +72,59 @@ export default function CitizenDashboardPage() {
     loadDashboardData();
   }, [profile?.id, isGuest]);
 
-  const handleQuickRegister = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inlineName.trim() || !inlinePhone.trim()) return;
-
-    setInlineSubmitting(true);
-    try {
-      const res = await fetch("/api/citizen/profile", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: inlineName.trim(),
-          phone: inlinePhone.trim(),
-          state: inlineState,
-          occupation: inlineOccupation,
-          annualIncome: Number(inlineIncome) || 95000,
-        }),
-      });
-      const data = await res.json();
-      if (res.ok && data.profile) {
-        loginWithProfile(data.user, data.profile);
-      }
-    } catch (err) {
-      console.error("Quick registration failed:", err);
-    } finally {
-      setInlineSubmitting(false);
-    }
-  };
-
   const eligibleCount = schemes.filter((s) => s.assessment?.outcome === "likely_eligible").length;
   const needInfoCount = schemes.filter((s) => s.assessment?.outcome === "needs_more_information").length;
 
   // Render Guest / Unregistered State
   if (isGuest || !profile) {
     return (
-      <div className="space-y-8 py-6">
-        {/* Guest Hero Notice */}
-        <div className="p-8 rounded-3xl bg-gradient-to-br from-slate-900 via-sky-950 to-slate-900 text-white shadow-xl border border-sky-800/50 space-y-6">
-          <div className="max-w-2xl space-y-3">
-            <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-sky-500/20 text-sky-300 text-xs font-bold border border-sky-500/30">
-              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-              <span>{language === "hi" ? "व्यक्तिगत नागरिक डैशबोर्ड" : "Personalized Citizen Dashboard"}</span>
+      <div className="min-h-[60vh] flex items-center justify-center py-12">
+        <div className="max-w-lg w-full mx-auto text-center space-y-8">
+          {/* Lock Icon */}
+          <div className="flex justify-center">
+            <div className="w-20 h-20 rounded-full bg-sky-100 dark:bg-sky-950/60 flex items-center justify-center">
+              <Shield className="w-10 h-10 text-sky-600 dark:text-sky-400" />
             </div>
-            <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight">
-              {language === "hi" ? "अपनी प्रोफ़ाइल बनाएं या साइन इन करें" : "Create Your Profile to View Matched Schemes"}
+          </div>
+
+          {/* Heading */}
+          <div className="space-y-3">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+              {language === "hi" ? "डैशबोर्ड देखने के लिए साइन इन करें" : "Sign In to View Your Dashboard"}
             </h1>
-            <p className="text-xs sm:text-sm text-sky-200/80 leading-relaxed">
+            <p className="text-sm text-slate-500 dark:text-slate-400 max-w-sm mx-auto leading-relaxed">
               {language === "hi"
-                ? "आप वर्तमान में अतिथि सत्र में हैं। अपनी व्यक्तिगत पात्रता, आवेदन स्थिति और दस्तावेज़ देखने के लिए कृपया अपनी प्रोफ़ाइल पंजीकृत करें। आपका डेटा पूरी तरह निजी रहता है।"
-                : "You are currently in guest mode. Register your basic demographic facts once to get 100% deterministic eligibility evaluations and track your welfare applications."}
+                ? "अपनी व्यक्तिगत पात्रता, आवेदन स्थिति और दस्तावेज़ देखने के लिए कृपया अपना खाता बनाएं या साइन इन करें।"
+                : "Create an account or sign in to see your personalized scheme eligibility, application status, and document vault."}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 pt-2">
+          {/* CTA Buttons */}
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
             <Link
               href="/login"
-              className="px-6 py-3 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-sky-500 to-teal-500 hover:from-sky-400 hover:to-teal-400 text-white shadow-md shadow-sky-500/25 transition-all flex items-center space-x-2"
+              className="w-full sm:w-auto px-8 py-3.5 rounded-xl text-sm font-bold bg-gradient-to-r from-sky-500 to-teal-500 hover:from-sky-400 hover:to-teal-400 text-white shadow-lg shadow-sky-500/25 transition-all flex items-center justify-center space-x-2"
             >
               <UserCheck className="w-4 h-4" />
-              <span>{language === "hi" ? "पूरी प्रोफ़ाइल बनाएं →" : "Complete Profile Registration →"}</span>
+              <span>{language === "hi" ? "अभी पंजीकरण करें" : "Register Now"}</span>
             </Link>
 
             <Link
-              href="/schemes"
-              className="px-5 py-3 rounded-xl text-xs sm:text-sm font-semibold bg-white/10 hover:bg-white/20 text-white border border-white/20 transition-all flex items-center space-x-2"
+              href="/login"
+              className="w-full sm:w-auto px-8 py-3.5 rounded-xl text-sm font-bold bg-white dark:bg-[#111827] hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shadow-sm transition-all flex items-center justify-center space-x-2"
             >
-              <Compass className="w-4 h-4" />
-              <span>{language === "hi" ? "सार्वजनिक योजनाएं देखें" : "Browse Public Schemes"}</span>
+              <ArrowRight className="w-4 h-4" />
+              <span>{language === "hi" ? "साइन इन करें" : "Sign In"}</span>
             </Link>
           </div>
-        </div>
 
-        {/* Quick Inline Setup Box */}
-        <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-sm space-y-5">
-          <div className="space-y-1">
-            <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center space-x-2">
-              <UserCheck className="w-5 h-5 text-teal-600" />
-              <span>{language === "hi" ? "त्वरित प्रोफ़ाइल निर्माण (10 सेकंड)" : "Instant 10-Second Profile Setup"}</span>
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {language === "hi"
-                ? "बुनियादी जानकारी दर्ज करें और तुरंत अपनी वास्तविक पात्रता देखें।"
-                : "Enter basic facts to immediately generate your personalized eligibility dashboard."}
-            </p>
-          </div>
-
-          <form onSubmit={handleQuickRegister} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                {language === "hi" ? "आपका पूरा नाम" : "Your Full Name"}
-              </label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. Ramesh Sharma"
-                value={inlineName}
-                onChange={(e) => setInlineName(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                {language === "hi" ? "मोबाइल नंबर" : "Mobile Number"}
-              </label>
-              <input
-                type="tel"
-                required
-                placeholder="9876543210"
-                value={inlinePhone}
-                onChange={(e) => setInlinePhone(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500 font-mono"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                {language === "hi" ? "राज्य" : "State"}
-              </label>
-              <select
-                value={inlineState}
-                onChange={(e) => setInlineState(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
-              >
-                <option value="Madhya Pradesh">Madhya Pradesh (मध्य प्रदेश)</option>
-                <option value="Uttar Pradesh">Uttar Pradesh (उत्तर प्रदेश)</option>
-                <option value="Rajasthan">Rajasthan (राजस्थान)</option>
-                <option value="Bihar">Bihar (बिहार)</option>
-                <option value="Maharashtra">Maharashtra (महाराष्ट्र)</option>
-                <option value="Gujarat">Gujarat (गुजरात)</option>
-                <option value="Other">Other State / UT</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                {language === "hi" ? "व्यवसाय" : "Occupation"}
-              </label>
-              <select
-                value={inlineOccupation}
-                onChange={(e) => setInlineOccupation(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
-              >
-                <option value="farmer">Farmer / Cultivator (किसान)</option>
-                <option value="student">Student / Youth (विद्यार्थी)</option>
-                <option value="homemaker">Homemaker (महिला गृहिणी)</option>
-                <option value="daily_wage_worker">Daily Worker (श्रमिक)</option>
-                <option value="self_employed">Small Business (व्यवसायी)</option>
-                <option value="senior_citizen">Senior Citizen (वरिष्ठ)</option>
-              </select>
-            </div>
-
-            <div className="sm:col-span-2 lg:col-span-4 pt-2 flex justify-end">
-              <button
-                type="submit"
-                disabled={inlineSubmitting}
-                className="px-6 py-2.5 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-500 text-white shadow-xs transition-all flex items-center space-x-1.5 disabled:opacity-50"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>{inlineSubmitting ? "Creating..." : "Set Up & Load My Real Schemes →"}</span>
-              </button>
-            </div>
-          </form>
+          {/* Browse schemes link */}
+          <p className="text-xs text-slate-400 dark:text-slate-500">
+            {language === "hi" ? "खाते के बिना " : "Without an account, "}
+            <Link href="/schemes" className="text-sky-600 dark:text-sky-400 underline underline-offset-2 hover:text-sky-500">
+              {language === "hi" ? "सार्वजनिक योजनाएं देखें" : "browse public schemes"}
+            </Link>
+          </p>
         </div>
       </div>
     );

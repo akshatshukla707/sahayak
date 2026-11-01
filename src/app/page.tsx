@@ -358,7 +358,7 @@ export default function LandingPage() {
               className="w-full sm:w-auto px-5 py-3.5 rounded-xl font-bold text-xs sm:text-sm bg-teal-500/20 hover:bg-teal-500/30 text-teal-200 border border-teal-400/30 backdrop-blur-sm transition-all flex items-center justify-center space-x-2"
             >
               <FolderLock className="w-4 h-4 text-teal-300" />
-              <span>{language === "hi" ? "मॉक डिजीलॉकर" : "Mock DigiLocker"}</span>
+              <span>{language === "hi" ? "डिजीलॉकर" : "DigiLocker"}</span>
             </button>
 
             <button
@@ -401,7 +401,7 @@ export default function LandingPage() {
             <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-xs">
               <span className="text-xl sm:text-2xl font-extrabold text-emerald-400">DigiLocker</span>
               <p className="text-[11px] text-slate-300 font-semibold mt-0.5">
-                {language === "hi" ? "दस्तावेज़ तिजोरी" : "Mock DigiLocker"}
+                {language === "hi" ? "दस्तावेज़ तिजोरी" : "Document Vault"}
               </p>
               <span className="text-[10px] text-slate-400">Zero-credential privacy</span>
             </div>
@@ -1016,10 +1016,10 @@ export default function LandingPage() {
         <button
           onClick={() => setShowDigiLocker(true)}
           className="inline-flex items-center gap-2 rounded-full border border-teal-300 dark:border-teal-700 bg-white dark:bg-[#111827] px-4 py-3 text-xs font-bold text-teal-700 dark:text-teal-300 shadow-xl hover:-translate-y-0.5 transition-transform"
-          aria-label={language === "hi" ? "मॉक डिजीलॉकर खोलें" : "Open Mock DigiLocker"}
+          aria-label={language === "hi" ? "डिजीलॉकर खोलें" : "Open DigiLocker"}
         >
           <FolderLock className="h-4 w-4 text-teal-600 dark:text-teal-400" />
-          <span>Mock DigiLocker</span>
+          <span>DigiLocker</span>
         </button>
         <Link
           href="/assistant"

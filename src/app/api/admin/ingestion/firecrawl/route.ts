@@ -31,7 +31,7 @@ export async function GET() {
   return NextResponse.json({
     allowlist: FIRECRAWL_DOMAIN_ALLOWLIST,
     recommendedTargets: RECOMMENDED_INGESTION_TARGETS,
-    status: apiKey ? 'API_KEY_CONFIGURED' : 'DEMO_READY',
+    status: apiKey ? 'LIVE_READY' : 'DEMO_READY',
     apiKeyPresent: Boolean(apiKey),
   });
 }

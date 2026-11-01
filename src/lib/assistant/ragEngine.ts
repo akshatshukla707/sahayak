@@ -1,6 +1,7 @@
 import { store } from "../db/store";
 import { RulesEngine } from "../rules_engine/engine";
 import { CitizenProfile, Scheme } from "../db/models";
+import { GeminiAssistantClient } from "./geminiClient";
 
 export interface AssistantMessage {
   id: string;
@@ -23,6 +24,66 @@ export class AssistantRAGEngine {
     const qLower = q.toLowerCase();
     const schemes = store.getSchemes();
     const isGuest = !profile || profile.id.includes("guest") || Object.keys(profile.facts || {}).length === 0;
+
+    // Detect farmer negation with highest precedence
+    const isNotFarmer =
+      qLower.includes("is_farmer: false") ||
+      qLower.includes("is_farmer:no") ||
+      qLower.includes("not a farmer") ||
+      qLower.includes("not farmer") ||
+      qLower.includes("not an agricultural") ||
+      qLower.includes("किसान नहीं") ||
+      qLower.includes("खेती नहीं") ||
+      qLower.includes("no farmer") ||
+      qLower.includes("farmer: false") ||
+      qLower.includes("farmer: no") ||
+      qLower.includes("don't do farming") ||
+      qLower.includes("dont do farming") ||
+      qLower.includes("non-farmer") ||
+      qLower.includes("non farmer") ||
+      qLower.includes("गैर-कृषि") ||
+      qLower.includes("no, i am not a farmer") ||
+      qLower.includes("no, i'm not a farmer") ||
+      qLower.includes("no i am not farmer");
+
+    // 0. Connect with Google Gemini API if configured
+    if (GeminiAssistantClient.isConfigured()) {
+      try {
+        const geminiRes = await GeminiAssistantClient.generateReply({
+          query: q,
+          language,
+          isGuest,
+          isNotFarmer,
+          userProfileSummary: isGuest ? "Guest Citizen" : profile.displayLabel,
+        });
+        if (geminiRes && geminiRes.text) {
+          return {
+            id: "msg_" + Date.now(),
+            sender: "assistant",
+            contentEn: geminiRes.text,
+            contentHi: geminiRes.text,
+            timestamp: new Date().toISOString(),
+            sources: [
+              {
+                title: "National Government Services Portal (India.gov.in)",
+                url: "https://services.india.gov.in/",
+                lastChecked: "2026-11-01",
+              },
+            ],
+            suggestedActions: isNotFarmer
+              ? [
+                  { labelEn: "🩺 Healthcare (Ayushman)", labelHi: "🩺 आयुष्मान भारत", url: "/schemes?category=health" },
+                  { labelEn: "🏠 Housing (PMAY)", labelHi: "🏠 आवास योजना", url: "/schemes?category=housing" },
+                  { labelEn: "🎓 Scholarships", labelHi: "🎓 छात्रवृत्ति", url: "/schemes?category=education" },
+                  { labelEn: "💼 Skill & Employment", labelHi: "💼 रोजगार व कौशल", url: "/schemes?category=employment" },
+                ]
+              : undefined,
+          };
+        }
+      } catch (err) {
+        console.warn("Gemini AI API fallback to deterministic RAG engine:", err);
+      }
+    }
 
     // 1. Warm Greeting / Introduction / Onboarding
     if (
@@ -140,18 +201,90 @@ ${sm.name} में आप निम्नलिखित दोनों प�
       }
     }
 
-    // 3. Occupation: Farmer / Agriculture / Kisan
+    // 3A. Explicit Non-Farmer / Exclusion Branch
+    if (isNotFarmer) {
+      return {
+        id: "msg_" + Date.now(),
+        sender: "assistant",
+        contentEn: `Understood! Since you are **not a farmer or agricultural worker**, we have excluded farmer-specific schemes (like PM-KISAN, crop insurance, and solar agriculture pumps).
+
+Here are the top non-agricultural government welfare schemes tailored for you:
+
+1. 🩺 **Ayushman Bharat PM-JAY (Healthcare & Hospitalization):**
+   - **Benefit:** Free cashless hospital treatment up to ₹5,00,000 per family per year across 27,000+ empaneled hospitals.
+   - **Universal Senior Cover:** All senior citizens aged 70+ receive free ₹5 Lakh cover regardless of income.
+
+2. 🏠 **Pradhan Mantri Awaas Yojana (PMAY Housing):**
+   - **Benefit:** Direct grant of ₹1,20,000 to construct a pucca house if your family currently lives in a kutcha house or does not own a pucca home.
+
+3. 💼 **PM Vishwakarma & MUDRA Loans (Skill & Livelihood):**
+   - **Benefit:** Collateral-free business credit up to ₹3,00,000 at 5% interest plus ₹15,000 modern toolkit grant for 18 artisan trades & small enterprises.
+
+4. 🎓 **Education & Skill Development Schemes:**
+   - **Benefit:** 100% tuition fee waiver under Post-Matric scholarships and ₹8,000 - ₹10,000 monthly stipends under Sikho Kamao Yojana.
+
+5. 👩 **Women & Child Welfare (Ladli Behna & PMMVY):**
+   - **Benefit:** ₹1,250 monthly direct assistance for women aged 21-60 and ₹5,000 maternity assistance for mothers.
+
+6. 🛡️ **Social Security & Old Age Pensions (NSAP):**
+   - **Benefit:** Monthly pensions for senior citizens, widows, and differently-abled individuals.
+
+*Would you like to know the eligibility criteria or required documents for any of these?*`,
+        contentHi: `समझ गया! चूँकि आप **किसान या कृषि मजदूर नहीं हैं**, इसलिए हमने कृषि-संबंधी योजनाओं (जैसे पीएम-किसान, फसल बीमा और सोलर पंप) को छोड़ दिया है।
+
+यहाँ गैर-कृषि नागरिकों के लिए प्रमुख सरकारी कल्याणकारी योजनाएं हैं:
+
+1. 🩺 **आयुष्मान भारत (PM-JAY) स्वास्थ्य सुरक्षा:**
+   - **लाभ:** देश के 27,000+ अस्पतालों में प्रति परिवार प्रति वर्ष ₹5,00,000 तक का निःशुल्क कैशलेस अस्पताल उपचार।
+   - **70+ वरिष्ठ नागरिक:** 70 वर्ष या अधिक आयु के सभी वरिष्ठ नागरिकों को आय सीमा के बिना निःशुल्क आयुष्मान कार्ड।
+
+2. 🏠 **प्रधानमंत्री आवास योजना (PMAY):**
+   - **लाभ:** यदि आपके पास पक्का मकान नहीं है, तो पक्का मकान बनाने हेतु ₹1,20,000 की सीधी आर्थिक सहायता।
+
+3. 💼 **पीएम विश्वकर्मा एवं मुद्रा योजना (स्वरोजगार एवं कौशल):**
+   - **लाभ:** बिना गारंटी 5% ब्याज पर ₹3 लाख तक का व्यवसाय ऋण व ₹15,000 का आधुनिक टूलकिट अनुदान।
+
+4. 🎓 **शिक्षा एवं कौशल विकास (छात्रवृत्ति व मानदेय):**
+   - **लाभ:** पोस्ट-मैट्रिक 100% कॉलेज फीस प्रतिपूर्ति एवं सीखो-कमाओ योजना के तहत ₹8,000-₹10,000 मासिक स्टाइपेंड।
+
+5. 👩 **महिला कल्याण (लाड़ली बहना व मातृ वंदना):**
+   - **लाभ:** 21-60 वर्ष की महिलाओं को ₹1,250 प्रतिमाह तथा गर्भवती माताओं को ₹5,000 की मातृत्व सहायता।
+
+6. 🛡️ **सामाजिक सुरक्षा पेंशन (NSAP):**
+   - **लाभ:** वरिष्ठ नागरिकों, कल्याणी (विधवा) व दिव्यांगजनों हेतु मासिक सामाजिक पेंशन।
+
+*आप इनमें से किस योजना के बारे में विस्तार से जानना चाहते हैं?*`,
+        timestamp: new Date().toISOString(),
+        sources: [
+          {
+            title: "National Government Services Portal (India.gov.in)",
+            url: "https://services.india.gov.in/",
+            lastChecked: "2026-11-01",
+          },
+        ],
+        suggestedActions: [
+          { labelEn: "🩺 Healthcare (Ayushman)", labelHi: "🩺 आयुष्मान भारत", url: "/schemes?category=health" },
+          { labelEn: "🏠 Housing (PMAY)", labelHi: "🏠 आवास योजना", url: "/schemes?category=housing" },
+          { labelEn: "🎓 Scholarships", labelHi: "🎓 छात्रवृत्ति", url: "/schemes?category=education" },
+          { labelEn: "💼 Skill & Livelihood", labelHi: "💼 रोजगार व कौशल", url: "/schemes?category=employment" },
+          { labelEn: "👩 Women Welfare", labelHi: "👩 महिला कल्याण", url: "/schemes?category=women_empowerment" },
+        ],
+      };
+    }
+
+    // 3B. Occupation: Farmer / Agriculture / Kisan (Only if NOT negated)
     if (
-      qLower.includes("farmer") ||
-      qLower.includes("kisan") ||
-      qLower.includes("किसान") ||
-      qLower.includes("kheti") ||
-      qLower.includes("खेती") ||
-      qLower.includes("acre") ||
-      qLower.includes("एकड़") ||
-      qLower.includes("land") ||
-      qLower.includes("ज़मीन") ||
-      qLower.includes("जमीन")
+      !isNotFarmer &&
+      (qLower.includes("farmer") ||
+        qLower.includes("kisan") ||
+        qLower.includes("किसान") ||
+        qLower.includes("kheti") ||
+        qLower.includes("खेती") ||
+        qLower.includes("acre") ||
+        qLower.includes("एकड़") ||
+        qLower.includes("land") ||
+        qLower.includes("ज़मीन") ||
+        qLower.includes("जमीन"))
     ) {
       return {
         id: "msg_" + Date.now(),
