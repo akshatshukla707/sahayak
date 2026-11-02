@@ -19,6 +19,26 @@ body {
   min-height: 100vh;
 }
 
+:root {
+  --sahayak-midnight: #101d35;
+  --sahayak-accent: #0f766e;
+  --sahayak-surface: #f7f8fb;
+  --sahayak-radius: 1.5rem;
+  --sahayak-transition: 180ms ease;
+}
+html { scroll-behavior: smooth; }
+body { overflow-wrap: break-word; }
+button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
+button, a { transition: background-color var(--sahayak-transition), color var(--sahayak-transition), transform var(--sahayak-transition); }
+.chat-shell { height: min(800px, 82dvh); min-height: 480px; }
+.message-enter { animation: message-in 180ms ease-out; }
+@keyframes message-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 640px) { .chat-shell { height: 78dvh; min-height: 420px; } }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
 /* Custom scrollbars */
 ::-webkit-scrollbar {
   width: 8px;

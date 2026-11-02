@@ -29,6 +29,8 @@ Sign up at [firecrawl.dev](https://firecrawl.dev) and obtain an API key.
 ```bash
 # .env.local
 FIRECRAWL_API_KEY=fc-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+FIRECRAWL_ENABLED=true
+FIRECRAWL_API_URL=https://api.firecrawl.dev/v1/scrape
 ```
 
 ### 3. Install SDK
@@ -95,7 +97,7 @@ If no `targets` are provided, runs the default `RECOMMENDED_INGESTION_TARGETS`.
 | `myscheme.gov.in` | Central scheme discovery portal |
 | `pmkisan.gov.in` | PM-KISAN |
 | `pmjay.gov.in` | Ayushman Bharat PM-JAY |
-| `cmladlibahna.mp.gov.in` | Ladli Behna Yojana (MP) |
+| `cmladlibehna.mp.gov.in` | Ladli Behna Yojana (MP) |
 | `ladlilaxmi.mp.gov.in` | Ladli Laxmi Yojana (MP) |
 | `scholarships.gov.in` | National Scholarship Portal |
 | `pmaymis.gov.in` | PM Awas Yojana |
@@ -134,4 +136,3 @@ Reject → proposal archived with rejection reason
 | API key missing | Returns 503 with setup instructions |
 | SDK not installed | Returns error with install command |
 | Scrape fails | Result marked `success: false`, proposal not created |
-

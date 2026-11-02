@@ -1,10 +1,15 @@
 import { NextResponse } from "next/server";
 import { store } from "@/lib/db/store";
+import { requireProfile } from '@/lib/auth/citizenSession';
 
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
-    const profileId = searchParams.get("profileId") || "prof_demo_citizen";
+    const profileId = searchParams.get("profileId");
+    const access=requireProfile(request,profileId);if(access.error)return access.error;
+    if (!profileId) {
+      return NextResponse.json({ error: "Sign in before exporting personal data" }, { status: 401 });
+    }
 
     const profile = store.getProfile(profileId);
     const documents = store.getDocuments(profileId);
@@ -27,6 +32,7 @@ export async function GET(request: Request) {
       status: 200,
       headers: {
         "Content-Type": "application/json",
+        "Cache-Control": "no-store",
         "Content-Disposition": 'attachment; filename="sahayak_citizen_data.json"',
       },
     });

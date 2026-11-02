@@ -41,7 +41,7 @@ export class RulesEngine {
     let hasUnknownMandatory = false;
 
     for (const condition of ruleVersion.conditions) {
-      const fact = profile.facts[condition.factKey];
+      const fact = this.getFact(profile, condition.factKey);
       const result = this.evaluateCondition(condition, fact);
       conditionResults.push(result);
 
@@ -78,6 +78,30 @@ export class RulesEngine {
       lastVerifiedDate: ruleVersion.lastVerifiedAt,
       sourceUrl,
     };
+  }
+
+  /**
+   * Resolve a small set of documented derived facts without asking the UI to
+   * collect the same information twice. Derived facts retain the provenance of
+   * their source fact and are still evaluated by the deterministic engine.
+   */
+  private static getFact(profile: CitizenProfile, factKey: string): any {
+    const direct = profile.facts[factKey];
+    if (direct) return direct;
+
+    if (factKey === "is_farmer") {
+      const occupation = profile.facts.occupation;
+      if (occupation && occupation.value !== undefined && occupation.value !== null) {
+        const farmerOccupations = ["farmer", "cultivator", "agricultural_worker"];
+        return {
+          ...occupation,
+          key: factKey,
+          value: farmerOccupations.includes(String(occupation.value).toLowerCase()),
+        };
+      }
+    }
+
+    return undefined;
   }
 
   private static evaluateCondition(

@@ -4,7 +4,7 @@ SAHAYAK is structured as a modular GovTech monolith combining a responsive multi
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                   Next.js 14 Frontend UI                   │
+│                   Next.js 16 Frontend UI                   │
 │  - Bilingual Localization (Hindi / English)                 │
 │  - Light / Dark / System Themes                             │
 │  - Web Speech API (Voice STT / TTS)                         │
@@ -35,7 +35,7 @@ SAHAYAK is structured as a modular GovTech monolith combining a responsive multi
                                │
                                ▼
 ┌─────────────────────────────────────────────────────────────┐
-│             Persistent Data Store (SQLite / JSON)           │
+│             Persistent Data Store (Development JSON)         │
 │  - Immutable Rule Versions (v1, v2, v3...)                  │
 │  - Fact Provenance Snapshot Store                           │
 │  - Document Vault Metadata                                  │

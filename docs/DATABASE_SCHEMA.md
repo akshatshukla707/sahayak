@@ -129,14 +129,14 @@ interface StateOrUT {
 
 | Jurisdiction | Verified Schemes | Coverage Status |
 |---|---|---|
-| Central Government | 50 | VERIFIED_ACTIVE |
-| Madhya Pradesh | 50 | VERIFIED_ACTIVE |
+| Central Government | Generated catalogue, deduplicated at runtime | VERIFIED_ACTIVE |
+| Madhya Pradesh | Generated catalogue, deduplicated at runtime | VERIFIED_ACTIVE |
 | Delhi | 24 | INGESTION_READY |
 | Rajasthan | 31 | INGESTION_READY |
 | Uttar Pradesh | 38 | INGESTION_READY |
 | All other States/UTs | 6–32 | PIPELINE |
 
-**Total production-verified: 100 schemes** with gazette citations.
+The public registry deduplicates legacy and generated records by `stableSchemeKey`; the exact count is derived from the active store rather than hardcoded.
 
 ---
 
@@ -144,4 +144,3 @@ interface StateOrUT {
 
 User-specific notifications via `store.getNotifications(userId)`.  
 System-wide announcements via `/api/notifications/announcements`.
-

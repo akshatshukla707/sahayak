@@ -13,6 +13,7 @@ import {
   ClipboardCheck,
 } from "lucide-react";
 import Link from "next/link";
+import { useAuth } from "@/lib/auth/authContext";
 
 interface SchemePortalMeta {
   titleEn: string;
@@ -72,11 +73,22 @@ const PORTAL_META_MAP: Record<string, SchemePortalMeta> = {
   },
 };
 
+const GENERIC_PORTAL_META: SchemePortalMeta = {
+  titleEn: "OFFICIAL GOVERNMENT APPLICATION DEMONSTRATION",
+  titleHi: "आधिकारिक सरकारी आवेदन डेमो",
+  subtitleEn: "SAHAYAK preparation demo — not an official government portal",
+  subtitleHi: "सहायक तैयारी डेमो — आधिकारिक सरकारी पोर्टल नहीं",
+  bgClass: "bg-slate-800",
+  refPrefix: "DEMO",
+  systemName: "SAHAYAK Application Preparation Demo",
+};
+
 export default function MockGovernmentPortalPage() {
   const params = useParams();
   const schemeId = params.schemeId as string;
   const router = useRouter();
   const { t, language } = useI18n();
+  const { profile, isGuest } = useAuth();
 
   const [prepData, setPrepData] = useState<any>(null);
   const [captchaInput, setCaptchaInput] = useState("");
@@ -84,7 +96,7 @@ export default function MockGovernmentPortalPage() {
   const [submitting, setSubmitting] = useState(false);
   const [successReference, setSuccessReference] = useState<string | null>(null);
 
-  const portalMeta = PORTAL_META_MAP[schemeId] || PORTAL_META_MAP["scheme_pm_kisan"];
+  const portalMeta = PORTAL_META_MAP[schemeId] || GENERIC_PORTAL_META;
 
   useEffect(() => {
     const raw = sessionStorage.getItem(`sahayak_prep_${schemeId}`);
@@ -99,6 +111,10 @@ export default function MockGovernmentPortalPage() {
 
   const handlePortalSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isGuest || !profile?.id) {
+      alert(language === "hi" ? "डेमो आवेदन के लिए पहले साइन इन करें।" : "Sign in before recording a demo application.");
+      return;
+    }
     if (captchaInput.trim().toUpperCase() !== captchaGenerated) {
       alert("Please enter the correct verification code (CAPTCHA).");
       return;
@@ -112,6 +128,7 @@ export default function MockGovernmentPortalPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          profileId: profile.id,
           schemeId,
           referenceNumber: generatedRef,
           mappedFieldValues: prepData?.fields.reduce((acc: any, f: any) => {
@@ -143,8 +160,8 @@ export default function MockGovernmentPortalPage() {
           <span className="font-bold uppercase tracking-wider">Simulated Government Portal:</span>
           <span>
             {language === "hi"
-              ? `यह ${portalMeta.titleHi} पोर्टल जैसा दिखने वाला प्रदर्शन एडाप्टर है।`
-              : `This is a demonstration adapter that resembles the ${portalMeta.titleEn} portal.`}
+              ? `यह आधिकारिक ${portalMeta.titleHi} प्रक्रिया का एक सुरक्षित प्रदर्शन एडाप्टर है।`
+              : `This is a demonstration adapter for the official ${portalMeta.titleEn} workflow.`}
           </span>
         </div>
         <Link

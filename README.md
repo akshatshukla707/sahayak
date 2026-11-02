@@ -45,7 +45,7 @@
 7. **AI Application Preparation Agent & Mock Government Portal:**
    - Maps verified profile facts to official application form fields.
    - Highlights missing fields requiring manual entry.
-   - Interactive demonstration of an official government portal (PM-KISAN Farmer Corner) featuring pre-filled values, CAPTCHA, and explicit citizen declaration.
+    - Interactive demonstration of an official government portal workflow (PM-KISAN Farmer Corner) featuring pre-filled values, CAPTCHA, and explicit citizen declaration.
 
 8. **Application Tracking Dashboard with Status Provenance:**
    - Visual timeline: `Profile Completed → Documents Prepared → Application Drafted → Citizen Verified → Submitted → Under Review → Decision Received`.
@@ -99,7 +99,7 @@ Copy `.env.example` to `.env.local`:
 ```bash
 cp .env.example .env.local
 ```
-*(Optional: Add `GEMINI_API_KEY` for Google Gemini API integration. If omitted, the grounded deterministic RAG assistant works out-of-the-box!)*
+The included assistant runs through the deterministic, source-linked knowledge layer. A future provider adapter can use `GEMINI_API_KEY`, but the current build does not require an external LLM.
 
 ### 3. Run Automated Tests
 Execute the deterministic rules engine test suite:
@@ -135,9 +135,9 @@ Follow the complete step-by-step evaluation script in [`docs/DEMO_SCRIPT.md`](do
 
 ## 🔒 Security & Privacy Guarantees
 
-- **No Passwords Stored:** SAHAYAK never captures portal credentials.
+ - **No Passwords Stored:** SAHAYAK never captures portal credentials.
 - **No CAPTCHA / OTP Bypass:** Citizens remain in control of all restricted actions.
-- **Strict Data Provenance:** All facts distinguish self-reported estimates from citizen-reviewed documents.
+ - **Strict Data Provenance:** All facts distinguish self-reported estimates from citizen-reviewed documents.
 - **Role Isolation:** Citizens, Assisted CSC Operators, and Admins have segregated access.
 
 ---

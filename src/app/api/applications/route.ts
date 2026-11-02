@@ -1,13 +1,16 @@
 import { NextResponse } from "next/server";
 import { store } from "@/lib/db/store";
 import { ApplicationRecord, ApplicationStage, StatusSource } from "@/lib/db/models";
+import { requireProfile } from '@/lib/auth/citizenSession';
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
-    const profileId = searchParams.get("profileId") || "prof_demo_citizen";
+    const profileId = searchParams.get("profileId");
+    const access=requireProfile(request,profileId);if(access.error)return access.error;
+    if (!profileId) return NextResponse.json({ applications: [], personalized: false });
     const apps = store.getApplications(profileId);
     return NextResponse.json({ applications: apps });
   } catch (error: any) {
@@ -19,13 +22,21 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     const {
-      profileId = "prof_demo_citizen",
+      profileId,
       schemeId,
       referenceNumber,
       mappedFieldValues = {},
       manualFieldValues = {},
       statusSource = "citizen_reported",
     } = body;
+    const access=requireProfile(request,profileId);if(access.error)return access.error;
+
+    if (!profileId) {
+      return NextResponse.json({ error: "Sign in before creating an application record" }, { status: 401 });
+    }
+    if (!store.getProfile(profileId)) {
+      return NextResponse.json({ error: "Profile not found" }, { status: 404 });
+    }
 
     const scheme = store.getScheme(schemeId);
     if (!scheme) {

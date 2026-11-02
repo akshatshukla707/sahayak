@@ -35,7 +35,12 @@ export default function DocumentVaultPage() {
   const fetchDocs = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/documents?profileId=${profile?.id || "prof_demo_citizen"}`);
+      if (!profile?.id) {
+        setDocuments([]);
+        setLoading(false);
+        return;
+      }
+      const res = await fetch(`/api/documents?profileId=${encodeURIComponent(profile.id)}`);
       if (res.ok) {
         const data = await res.json();
         setDocuments(data.documents || []);
@@ -55,7 +60,7 @@ export default function DocumentVaultPage() {
     if (!confirm("Are you sure you want to delete this document from your vault?")) return;
 
     try {
-      const res = await fetch(`/api/documents?id=${docId}`, { method: "DELETE" });
+      const res = await fetch(`/api/documents?id=${encodeURIComponent(docId)}&profileId=${encodeURIComponent(profile?.id || "")}`, { method: "DELETE" });
       if (res.ok) {
         fetchDocs();
       }
@@ -65,12 +70,13 @@ export default function DocumentVaultPage() {
   };
 
   const handleCameraCapture = async (dataUrl: string, mimeType: string) => {
+    if (!profile?.id) return;
     try {
       const res = await fetch("/api/documents", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          profileId: profile?.id || "prof_demo_citizen",
+           profileId: profile.id,
           documentType: cameraDocType || "aadhaar_card",
           filename: `Camera_Capture_${Date.now()}.jpg`,
           sizeBytes: 180000,
@@ -86,13 +92,14 @@ export default function DocumentVaultPage() {
   };
 
   const handleDigiLockerDocs = async (docs: any[]) => {
+    if (!profile?.id) return;
     try {
       for (const doc of docs) {
         await fetch("/api/documents", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            profileId: profile?.id || "prof_demo_citizen",
+             profileId: profile.id,
             documentType: doc.type,
             filename: `${doc.label.replace(/\s+/g, "_")}_DigiLocker.pdf`,
             sizeBytes: 210000,
@@ -123,6 +130,7 @@ export default function DocumentVaultPage() {
         <div className="flex flex-wrap gap-2.5">
           <button
             onClick={() => setShowDigiLocker(true)}
+            disabled={!profile}
             className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-sky-600 to-blue-700 hover:from-sky-500 hover:to-blue-600 text-white shadow-xs transition-all"
           >
             <ShieldCheck className="w-4 h-4 text-sky-200" />
@@ -131,9 +139,10 @@ export default function DocumentVaultPage() {
 
           <button
             onClick={() => {
-              setCameraDocType("identity");
+              setCameraDocType("aadhaar_card");
               setShowCamera(true);
             }}
+            disabled={!profile}
             className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors shadow-xs"
           >
             <Camera className="w-4 h-4 text-teal-600 dark:text-teal-400" />
@@ -143,17 +152,20 @@ export default function DocumentVaultPage() {
       </div>
 
       {/* Uploader Section */}
-      <DocumentUploader
-        profileId={profile?.id || "prof_demo_citizen"}
-        onUploaded={fetchDocs}
-      />
+      {profile ? (
+        <DocumentUploader profileId={profile.id} onUploaded={fetchDocs} />
+      ) : (
+        <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-sm text-amber-800 dark:text-amber-200">
+          Sign in to store private documents in a citizen profile.
+        </div>
+      )}
 
       {/* Documents List */}
       <div className="space-y-4">
         <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center justify-between">
           <span>Stored Documents ({documents.length})</span>
           <span className="text-[11px] text-slate-400 font-normal">
-            Encrypted private local storage
+             Local profile-scoped demo storage
           </span>
         </h3>
 
@@ -167,48 +179,6 @@ export default function DocumentVaultPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {documents.map((doc) => {
               const isReviewed = doc.reviewState === "reviewed_by_citizen";
-
-              const handleCameraCapture = async (dataUrl: string, mimeType: string) => {
-    try {
-      const res = await fetch("/api/documents", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          profileId: profile?.id || "prof_demo_citizen",
-          documentType: cameraDocType || "aadhaar_card",
-          filename: `Camera_Capture_${Date.now()}.jpg`,
-          sizeBytes: 180000,
-          mimeType: "image/jpeg",
-        }),
-      });
-      if (res.ok) {
-        await fetchDocs();
-      }
-    } catch (err) {
-      console.error("Camera upload failed:", err);
-    }
-  };
-
-  const handleDigiLockerDocs = async (docs: any[]) => {
-    try {
-      for (const doc of docs) {
-        await fetch("/api/documents", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            profileId: profile?.id || "prof_demo_citizen",
-            documentType: doc.type,
-            filename: `${doc.label.replace(/\s+/g, "_")}_DigiLocker.pdf`,
-            sizeBytes: 210000,
-            mimeType: "application/pdf",
-          }),
-        });
-      }
-      await fetchDocs();
-    } catch (err) {
-      console.error("DigiLocker fetch failed:", err);
-    }
-  };
 
   return (
                 <div
@@ -300,13 +270,13 @@ export default function DocumentVaultPage() {
       {activeReviewDoc && (
         <OcrReviewModal
           document={activeReviewDoc}
-          profileId={profile?.id || "prof_demo_citizen"}
+          profileId={profile?.id || ""}
           onClose={() => setActiveReviewDoc(null)}
           onConfirmed={fetchDocs}
         />
       )}
 
-      {/* Mock DigiLocker demo modal */}
+      {/* Mock DigiLocker Modal */}
       <MockDigiLockerModal
         open={showDigiLocker}
         onClose={() => setShowDigiLocker(false)}

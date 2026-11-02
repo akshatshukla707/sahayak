@@ -92,6 +92,7 @@ export type DocumentType =
   | "caste_certificate"
   | "domicile_certificate"
   | "bank_passbook"
+  | "ration_card"
   | "land_record"
   | "disability_certificate"
   | "educational_certificate"
@@ -112,7 +113,7 @@ export interface DocumentRecord {
   storageKey: string;
 }
 
-export type JurisdictionType = "central" | "state";
+export type JurisdictionType = "central" | "state" | "ut";
 
 export interface SchemeSource {
   id: string;
@@ -188,8 +189,11 @@ export interface Scheme {
     | "women_empowerment"
     | "education"
     | "employment"
+    | "rural_development"
     | "food_and_nutrition"
-    | "rural_development";
+    | "disability_support"
+    | "financial_assistance"
+    | "skill_development";
   jurisdictionType: JurisdictionType;
   jurisdictionCode: string; // e.g. "IN" for central, "MP" for Madhya Pradesh
   officialInfoUrl: string;

@@ -20,28 +20,37 @@ import {
   Sparkles,
 } from "lucide-react";
 import Link from "next/link";
+import { useAuth } from "@/lib/auth/authContext";
 
 export default function ApplicationReadinessPage() {
   const params = useParams();
   const schemeId = params?.schemeId as string;
   const router = useRouter();
   const { t, language } = useI18n();
+  const { profile, isGuest } = useAuth();
 
   const [scheme, setScheme] = useState<any>(null);
   const [assessment, setAssessment] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [score, setScore] = useState(0);
+  const [documents, setDocuments] = useState<any[]>([]);
 
   useEffect(() => {
     async function loadData() {
       try {
-        const [schemeRes, assessRes] = await Promise.all([
-          fetch(`/api/schemes/${schemeId}`),
+        if (isGuest || !profile?.id) {
+          setLoading(false);
+          return;
+        }
+
+        const [schemeRes, assessRes, docsRes] = await Promise.all([
+          fetch(`/api/schemes/${schemeId}?profileId=${encodeURIComponent(profile.id)}`),
           fetch("/api/eligibility/assess", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ profileId: "prof_demo_citizen", schemeId }),
+            body: JSON.stringify({ profileId: profile.id, schemeId }),
           }),
+          fetch(`/api/documents?profileId=${encodeURIComponent(profile.id)}`),
         ]);
 
         if (schemeRes.ok) {
@@ -55,6 +64,10 @@ export default function ApplicationReadinessPage() {
           const found = aData.assessments?.find((a: any) => a.schemeId === schemeId) || aData.assessments?.[0];
           setAssessment(found || null);
         }
+        if (docsRes.ok) {
+          const dData = await docsRes.json();
+          setDocuments(dData.documents || []);
+        }
       } catch (err) {
         console.error("Failed loading application readiness:", err);
       } finally {
@@ -65,24 +78,32 @@ export default function ApplicationReadinessPage() {
     if (schemeId) {
       loadData();
     }
-  }, [schemeId]);
+  }, [schemeId, profile?.id, isGuest]);
 
   // Compute readiness score
   useEffect(() => {
     if (assessment && scheme) {
       const conditions = assessment.conditionResults || [];
-      const satisfiedConditions = conditions.filter((c: any) => c.result === "satisfied").length;
+      const satisfiedConditions = conditions.filter((c: any) => c.result === "pass").length;
       const totalConditions = Math.max(conditions.length, 1);
       const conditionRatio = satisfiedConditions / totalConditions;
 
       // Base readiness is 60% based on conditions, 40% based on documents
-      const docsCount = (scheme.requiredDocuments || []).length || 1;
-      const docRatio = 0.8; // demo user has most standard documents in vault
+      const requiredDocs = scheme.requiredDocuments || [];
+      const docsCount = requiredDocs.length || 1;
+      const availableDocs = new Set(
+        documents
+          .filter((doc) => doc.reviewState === "reviewed_by_citizen")
+          .map((doc) => doc.documentType)
+      );
+      const docRatio = requiredDocs.length
+        ? requiredDocs.filter((doc: string) => availableDocs.has(doc)).length / docsCount
+        : 0;
 
       const computed = Math.round((conditionRatio * 0.6 + docRatio * 0.4) * 100);
       setScore(Math.min(computed, 100));
     }
-  }, [assessment, scheme]);
+  }, [assessment, scheme, documents]);
 
   const downloadChecklist = () => {
     const schemeName = language === "hi" ? scheme?.nameHi : scheme?.nameEn;
@@ -104,7 +125,7 @@ export default function ApplicationReadinessPage() {
       `--- STATUTORY SCREENING CONDITIONS ---`,
       ...(assessment?.conditionResults || []).map(
         (c: any) =>
-          `  [${c.result === "satisfied" ? "PASSED" : c.result === "not_satisfied" ? "FAILED" : "PENDING"}] ${
+          `  [${c.result === "pass" ? "PASSED" : c.result === "fail" ? "FAILED" : "PENDING"}] ${
             language === "hi" ? c.explanationHi : c.explanationEn
           }`
       ),
@@ -131,6 +152,17 @@ export default function ApplicationReadinessPage() {
       <div className="flex flex-col items-center justify-center py-24 space-y-3">
         <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-sky-600" />
         <p className="text-xs text-slate-500 font-medium">Evaluating official readiness criteria...</p>
+      </div>
+    );
+  }
+
+  if (isGuest) {
+    return (
+      <div className="max-w-xl mx-auto py-20 text-center space-y-4">
+        <ShieldCheck className="w-10 h-10 mx-auto text-sky-500" />
+        <h1 className="text-xl font-bold text-slate-900 dark:text-white">Sign in for application readiness</h1>
+        <p className="text-sm text-slate-500">Personalized document and eligibility checks are available after you select a citizen profile.</p>
+        <Link href="/schemes" className="inline-flex px-4 py-2 rounded-xl bg-sky-600 text-white text-sm font-bold">Back to schemes</Link>
       </div>
     );
   }
@@ -310,7 +342,7 @@ export default function ApplicationReadinessPage() {
               </div>
             ) : (
               conditionResults.map((cond: any, idx: number) => {
-                const passed = cond.result === "satisfied";
+                const passed = cond.result === "pass";
                 return (
                   <div key={idx} className="pt-3 first:pt-0 flex items-start space-x-3">
                     {passed ? (

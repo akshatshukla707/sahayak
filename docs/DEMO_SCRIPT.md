@@ -17,7 +17,7 @@
    - Toggle theme options in the navbar. Inspect the obsidian/navy dark theme and clean high-contrast light theme.
 
 4. **Explore Scheme Discovery (`/schemes`):**
-   - Browse the 5 verified schemes.
+    - Browse the canonical verified registry, with Central and Madhya Pradesh schemes.
    - Filter by Category (Agriculture, Housing, Health, Women Empowerment) and Jurisdiction (Central, State).
 
 5. **Deterministic Rule Assessment:**

@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { useI18n } from '@/lib/i18n';
 import { useAuth } from '@/lib/auth/authContext';
+import { AnswerText } from '@/components/assistant/AnswerText';
 import {
   ArrowLeft,
   BotMessageSquare,
@@ -77,14 +78,6 @@ interface Message {
   timestamp: Date;
 }
 
-const STAGE_PROMPTS = [
-  { en: 'What documents do I need?', hi: 'मुझे कौन से दस्तावेज़ चाहिए?' },
-  { en: 'How do I fill the application form?', hi: 'आवेदन फॉर्म कैसे भरें?' },
-  { en: 'What is the Khasra number field?', hi: 'खसरा नंबर फील्ड क्या है?' },
-  { en: 'Where do I submit the application?', hi: 'आवेदन कहाँ जमा करें?' },
-  { en: 'How long does approval take?', hi: 'स्वीकृति में कितना समय लगता है?' },
-  { en: 'What are common rejection reasons?', hi: 'आवेदन अस्वीकृति के सामान्य कारण?' },
-];
 
 export default function SchemeAssistantPage() {
   const params = useParams();
@@ -133,7 +126,7 @@ export default function SchemeAssistantPage() {
 
   const handleSend = async (text?: string) => {
     const userText = text || input.trim();
-    if (!userText) return;
+    if (!userText || sending) return;
 
     const userMsg: Message = {
       id: `u-${Date.now()}`,
@@ -152,6 +145,7 @@ export default function SchemeAssistantPage() {
         body: JSON.stringify({
           message: userText,
           language,
+          history: messages.map(m => ({ sender: m.role, contentEn: m.content })),
           schemeContext: scheme
             ? { id: scheme.id, nameEn: scheme.nameEn, nameHi: scheme.nameHi, category: scheme.category }
             : undefined,
@@ -224,18 +218,6 @@ export default function SchemeAssistantPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Chat column */}
         <div className="lg:col-span-2 flex flex-col gap-3">
-          {/* Quick prompt chips */}
-          <div className="flex flex-wrap gap-2">
-            {STAGE_PROMPTS.map((p, i) => (
-              <button
-                key={i}
-                onClick={() => handleSend(isHi ? p.hi : p.en)}
-                className="px-3 py-1.5 rounded-full text-xs font-medium bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition-colors"
-              >
-                {isHi ? p.hi : p.en}
-              </button>
-            ))}
-          </div>
 
           {/* Messages */}
           <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-2xl flex flex-col h-[440px]">
@@ -243,15 +225,12 @@ export default function SchemeAssistantPage() {
               {messages.map((msg) => (
                 <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                   <div
-                    className={`max-w-[85%] px-4 py-2.5 rounded-2xl text-xs leading-relaxed whitespace-pre-wrap ${
+                    className={`min-w-0 max-w-[90%] px-4 py-2.5 rounded-2xl text-base leading-relaxed ${
                       msg.role === 'user'
                         ? 'bg-sky-600 text-white rounded-br-md'
                         : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 rounded-bl-md'
                     }`}
-                    dangerouslySetInnerHTML={{
-                      __html: msg.content.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>'),
-                    }}
-                  />
+                  ><AnswerText text={msg.content}/></div>
                 </div>
               ))}
               {sending && (
@@ -273,7 +252,9 @@ export default function SchemeAssistantPage() {
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && handleSend()}
                 placeholder={isHi ? 'अपना प्रश्न लिखें...' : 'Type your question...'}
-                className="flex-1 text-xs px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500/40"
+                aria-label={isHi ? 'अपना प्रश्न लिखें' : 'Your question'}
+                maxLength={4000}
+                className="min-w-0 flex-1 text-base px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500/40"
               />
               <button
                 onClick={() => handleSend()}

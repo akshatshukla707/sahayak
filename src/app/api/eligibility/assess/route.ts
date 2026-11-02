@@ -2,13 +2,15 @@ import { NextResponse } from "next/server";
 import { store } from "@/lib/db/store";
 import { RulesEngine } from "@/lib/rules_engine/engine";
 import { AdaptiveQuestionnaireEngine } from "@/lib/questionnaire/adaptiveSelector";
+import { requireProfile } from '@/lib/auth/citizenSession';
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { profileId = "prof_demo_citizen", schemeId, isGuest } = body;
+    const { profileId, schemeId, isGuest } = body;
+    const access=requireProfile(request,profileId);if(access.error)return access.error;
 
     // ——— GUEST INVARIANT: never return personalised eligibility for guests ———
     if (isGuest === true || profileId === "GUEST") {
@@ -24,7 +26,18 @@ export async function POST(request: Request) {
       );
     }
 
-    const profile = store.getProfile(profileId) || store.getProfile("prof_demo_citizen");
+    if (!profileId) {
+      return NextResponse.json(
+        {
+          status: "AUTHENTICATION_REQUIRED",
+          message: "Sign in to check your personalised eligibility.",
+          messageHi: "व्यक्तिगत पात्रता जांचने के लिए साइन इन करें।",
+        },
+        { status: 401 }
+      );
+    }
+
+    const profile = store.getProfile(profileId);
     if (!profile) {
       return NextResponse.json({ error: "Profile not found" }, { status: 404 });
     }

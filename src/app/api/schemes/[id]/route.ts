@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { store } from "@/lib/db/store";
 import { RulesEngine } from "@/lib/rules_engine/engine";
+import { requireProfile } from '@/lib/auth/citizenSession';
 
 export const dynamic = "force-dynamic";
 
@@ -16,15 +17,17 @@ export async function GET(
     }
 
     const { searchParams } = new URL(request.url);
-    const profileId = searchParams.get("profileId") || "prof_demo_citizen";
-    const profile = store.getProfile(profileId) || store.getProfile("prof_demo_citizen")!;
+    const profileId = searchParams.get("profileId");
+    const access=profileId?requireProfile(request,profileId):undefined;
+    if(access?.error)return access.error;
+    const profile=access?.profile;
 
     const ruleVersion = store.getRuleVersion(scheme.activeRuleVersionId);
     const sources = store.getSchemeSources(scheme.id);
 
     let assessment = null;
     if (ruleVersion) {
-      assessment = RulesEngine.evaluateScheme({
+      if (profile) assessment = RulesEngine.evaluateScheme({
         profile,
         ruleVersion,
         sourceUrl: scheme.officialInfoUrl,
@@ -36,6 +39,7 @@ export async function GET(
       ruleVersion,
       sources,
       assessment,
+      personalized: Boolean(profile),
     });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });

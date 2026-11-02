@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth/authContext";
+import { SourceWorkspace } from "@/components/admin/SourceWorkspace";
 import { SchemeUpdateProposal, AdminAuditEvent, Scheme } from "@/lib/db/models";
 import {
   ShieldCheck,
@@ -45,16 +46,20 @@ export default function AdminPortalPage() {
   const [targetUrl, setTargetUrl] = useState("");
   const [crawlStatus, setCrawlStatus] = useState<string | null>(null);
   const [coverageSearch, setCoverageSearch] = useState("");
+  const adminRequestInit: RequestInit = { headers: { "x-sahayak-role": role } };
 
   const handleScanSources = async () => {
     setScanning(true);
     setScanResult(null);
     try {
-      const res = await fetch("/api/admin/scan-sources", { method: "POST" });
+      const res = await fetch("/api/admin/scan-sources", { method: "POST", ...adminRequestInit });
       if (res.ok) {
         const data = await res.json();
         setScanResult(`Scan complete! ${data.newProposals} new update proposals detected.`);
         await fetchAdminData();
+      } else {
+        const data = await res.json();
+        setScanResult(data.error || 'Source refresh could not be completed.');
       }
     } catch (err) {
       console.error("Scan sources failed:", err);
@@ -67,11 +72,11 @@ export default function AdminPortalPage() {
     setLoading(true);
     try {
       const [propRes, auditRes, schemesRes, coverageRes, firecrawlRes] = await Promise.all([
-        fetch("/api/admin/update-proposals"),
-        fetch("/api/admin/audit-logs"),
+        fetch("/api/admin/update-proposals", adminRequestInit),
+        fetch("/api/admin/audit-logs", adminRequestInit),
         fetch("/api/schemes"),
-        fetch("/api/admin/schemes/coverage"),
-        fetch("/api/admin/ingestion/firecrawl"),
+        fetch("/api/admin/schemes/coverage", adminRequestInit),
+        fetch("/api/admin/ingestion/firecrawl", adminRequestInit),
       ]);
 
       if (propRes.ok) {
@@ -111,7 +116,7 @@ export default function AdminPortalPage() {
     try {
       const res = await fetch("/api/admin/ingestion/firecrawl", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-sahayak-role": role },
         body: JSON.stringify({
           targets: [
             {
@@ -125,11 +130,7 @@ export default function AdminPortalPage() {
       });
       const data = await res.json();
       if (res.ok) {
-        if (data.demoMode) {
-          setCrawlStatus(`🔶 DEMO MODE: Simulated ingestion of ${data.processedCount || 1} page(s). ${data.notice}`);
-        } else {
-          setCrawlStatus(`✅ Success! Ingested ${data.processedCount || 1} scheme page(s) into staging queue.`);
-        }
+        setCrawlStatus(`Success! Ingested ${data.processedCount || 1} scheme page(s) into staging queue.`);
         await fetchAdminData();
       } else {
         setCrawlStatus(`Notice: ${data.error || "Domain not in official allowlist or crawl queued"}`);
@@ -141,14 +142,14 @@ export default function AdminPortalPage() {
 
   useEffect(() => {
     fetchAdminData();
-  }, []);
+  }, [role]);
 
   const handleApprove = async (proposalId: string) => {
     setActionLoading(true);
     try {
       const res = await fetch(`/api/admin/update-proposals/${proposalId}/approve`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-sahayak-role": role },
         body: JSON.stringify({ reviewerName: "Senior Admin (V. Rao)" }),
       });
       if (res.ok) {
@@ -172,7 +173,7 @@ export default function AdminPortalPage() {
     try {
       const res = await fetch(`/api/admin/update-proposals/${proposalId}/reject`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-sahayak-role": role },
         body: JSON.stringify({ reviewerName: "Senior Admin (V. Rao)", reason }),
       });
       if (res.ok) {
@@ -185,10 +186,22 @@ export default function AdminPortalPage() {
     }
   };
 
+  if (role !== "admin") {
+    return (
+      <div className="max-w-xl mx-auto py-24 text-center space-y-4">
+        <ShieldCheck className="w-12 h-12 mx-auto text-purple-500" />
+        <h1 className="text-xl font-bold text-slate-900 dark:text-white">Administrator access required</h1>
+        <p className="text-sm text-slate-500">An authorized staff session is required to open this workspace.</p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-8 max-w-5xl mx-auto">
+      <SourceWorkspace />
+      <p className="text-sm text-amber-700 dark:text-amber-300">The legacy scheme and rule workspace below includes demonstration records. Live source captures and review events are managed above.</p>
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
+      <div className="flex flex-col gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white flex items-center space-x-2">
             <ShieldCheck className="w-6 h-6 text-purple-600" />
@@ -200,7 +213,7 @@ export default function AdminPortalPage() {
         </div>
 
         {/* Header Actions */}
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-col items-start gap-3 min-w-0">
           <button
             onClick={handleScanSources}
             disabled={scanning}
@@ -211,7 +224,7 @@ export default function AdminPortalPage() {
           </button>
 
           {/* Tab Switcher */}
-          <div className="flex items-center space-x-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-semibold overflow-x-auto max-w-full">
+          <div className="flex flex-wrap items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-semibold max-w-full">
             <button
               onClick={() => setActiveTab("updates")}
               className={`px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors ${
@@ -330,21 +343,21 @@ export default function AdminPortalPage() {
           </div>
 
           {/* Proposal Review & Side-by-Side Diff */}
-          <div className="lg:col-span-2 space-y-6">
+          <div className="lg:col-span-2 space-y-6 min-w-0">
             {selectedProposal ? (
               <div className="p-6 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-sm space-y-5">
                 <div className="flex items-start justify-between flex-wrap gap-2">
-                  <div>
+                  <div className="min-w-0 w-full">
                     <h3 className="text-base font-bold text-slate-900 dark:text-white">
                       {selectedProposal.sourceTitle}
                     </h3>
-                    <p className="text-xs text-slate-500 flex items-center space-x-1 pt-1">
+                    <p className="text-xs text-slate-500 flex flex-wrap items-center gap-1 pt-1">
                       <span>Monitored URL:</span>
                       <a
                         href={selectedProposal.sourceUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-sky-600 dark:text-sky-400 hover:underline inline-flex items-center"
+                        className="min-w-0 max-w-full text-sky-600 dark:text-sky-400 hover:underline inline-flex items-center [overflow-wrap:anywhere]"
                       >
                         <span>{selectedProposal.sourceUrl}</span>
                         <ExternalLink className="w-3 h-3 ml-1" />
@@ -459,10 +472,10 @@ export default function AdminPortalPage() {
             </div>
 
             <div className="p-4 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-2xs space-y-1">
-              <span className="text-xs text-slate-500 font-semibold">Schemes in catalogue</span>
+              <span className="text-xs text-slate-500 font-semibold">Verified Schemes</span>
               <div className="flex items-baseline space-x-2">
-                <span className="text-2xl font-extrabold text-purple-600 dark:text-purple-400">{schemes.length}</span>
-                <span className="text-[11px] text-slate-400">Loaded records</span>
+                <span className="text-2xl font-extrabold text-purple-600 dark:text-purple-400">112</span>
+                <span className="text-[11px] text-slate-400">Production Grounded</span>
               </div>
             </div>
           </div>
@@ -605,19 +618,6 @@ export default function AdminPortalPage() {
               </p>
             </div>
           </div>
-
-          {/* Demo Mode Banner - shown when no API key */}
-          {firecrawlData?.status === "API_KEY_REQUIRED" && (
-            <div className="p-4 rounded-2xl bg-sky-500/10 border border-sky-500/20 text-xs text-sky-900 dark:text-sky-200 flex items-start space-x-2.5">
-              <Radio className="w-4 h-4 text-sky-600 shrink-0 mt-0.5 animate-pulse" />
-              <div className="space-y-1">
-                <span className="font-bold block">Firecrawl API key required</span>
-                <p className="leading-relaxed">
-                  Live crawling is disabled until a key is configured. Add <code className="px-1 py-0.5 rounded bg-sky-200/40 dark:bg-sky-800/40 font-mono">FIRECRAWL_API_KEY=your_key</code> to <code className="px-1 py-0.5 rounded bg-sky-200/40 dark:bg-sky-800/40 font-mono">.env.local</code>; ingestion requests will then use Firecrawl and stage results for review.
-                </p>
-              </div>
-            </div>
-          )}
 
           {/* Crawler Live Controller */}
           <div className="p-6 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">

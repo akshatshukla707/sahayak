@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import { randomUUID } from "node:crypto";
 import {
   User,
   CitizenProfile,
@@ -25,7 +26,17 @@ import {
 } from "./seedData";
 import { generateCentralSchemes, generateMadhyaPradeshSchemes } from "./schemesData";
 
+export interface CitizenCredential {
+  userId: string;
+  email: string;
+  passwordHash: string;
+  salt: string;
+  createdAt: string;
+}
+interface CitizenSession { userId: string; expiresAt: number; }
 interface SahayakStoreData {
+  credentials: Record<string, CitizenCredential>;
+  citizenSessions: Record<string, CitizenSession>;
   users: Record<string, User>;
   profiles: Record<string, CitizenProfile>;
   households: Record<string, Household>;
@@ -39,6 +50,7 @@ interface SahayakStoreData {
   updateProposals: Record<string, SchemeUpdateProposal>;
   auditEvents: AdminAuditEvent[];
   notifications: Record<string, NotificationRecord>;
+  ingestionStaging: Record<string, any>;
 }
 
 // Default demonstration synthetic citizen (Ram Sevak - Farmer in MP)
@@ -63,13 +75,24 @@ function getInitialStore(): SahayakStoreData {
   try {
     const central = generateCentralSchemes();
     const mp = generateMadhyaPradeshSchemes();
-    central.schemes.forEach((s) => (schemesMap[s.id] = s));
-    central.sources.forEach((src) => (sourcesMap[src.id] = src));
-    central.rules.forEach((r) => (rulesMap[r.id] = r));
-
-    mp.schemes.forEach((s) => (schemesMap[s.id] = s));
-    mp.sources.forEach((src) => (sourcesMap[src.id] = src));
-    mp.rules.forEach((r) => (rulesMap[r.id] = r));
+    // The repository contains an older five-scheme seed and a newer generated
+    // catalogue. Keep one canonical record per stable scheme key. The legacy
+    // records contain the richer demo rule versions and are intentionally
+    // preferred when both versions exist.
+    const existingKeys = new Set(Object.values(schemesMap).map((s) => s.stableSchemeKey));
+    [...central.schemes, ...mp.schemes].forEach((s) => {
+      if (schemesMap[s.id] || existingKeys.has(s.stableSchemeKey)) return;
+      schemesMap[s.id] = s;
+      existingKeys.add(s.stableSchemeKey);
+    });
+    [...central.sources, ...mp.sources].forEach((src) => {
+      const scheme = schemesMap[src.schemeId];
+      if (scheme && scheme.stableSchemeKey === src.schemeId) return;
+      if (!sourcesMap[src.id] && schemesMap[src.schemeId]) sourcesMap[src.id] = src;
+    });
+    [...central.rules, ...mp.rules].forEach((r) => {
+      if (schemesMap[r.schemeId] && !rulesMap[r.id]) rulesMap[r.id] = r;
+    });
   } catch (err) {
     console.error("Error seeding schemesData into getInitialStore:", err);
   }
@@ -583,6 +606,9 @@ function getInitialStore(): SahayakStoreData {
     updateProposals: proposalsMap,
     auditEvents: demoAudit,
     notifications: { [demoNotification.id]: demoNotification },
+    ingestionStaging: {},
+    credentials: {},
+    citizenSessions: {},
   };
 }
 
@@ -591,7 +617,8 @@ class SahayakStore {
   private filePath: string;
 
   constructor() {
-    this.filePath = path.resolve(process.cwd(), "data", "sahayak_store.json");
+    const configuredPath = process.env.DATA_STORE_PATH || path.join("data", "sahayak_store.json");
+    this.filePath = path.resolve(/* turbopackIgnore: true */ process.cwd(), configuredPath);
     this.data = this.load();
   }
 
@@ -608,19 +635,30 @@ class SahayakStore {
         return data;
       }
     } catch (e) {
-      console.warn("Failed reading sahayak_store.json, creating initial store:", e);
-      data = getInitialStore();
-      this.save(data);
-      return data;
+      // Never replace existing citizen data with demonstration records on a read error.
+      throw new Error("Unable to read the data store. Restore a valid backup before continuing.", { cause: e });
     }
+
+    if (!data.ingestionStaging) {
+      data.ingestionStaging = {};
+      mutated = true;
+    }
+    if (!data.credentials) {
+      const backupPath = this.filePath + '.pre-citizen-auth.bak';
+      if (!fs.existsSync(backupPath)) fs.copyFileSync(this.filePath,backupPath);
+      data.credentials = {}; mutated = true;
+    }
+    if (!data.citizenSessions) { data.citizenSessions = {}; mutated = true; }
 
     // Automatically sync full registry of 100+ Central and MP schemes
     try {
       const central = generateCentralSchemes();
       const mp = generateMadhyaPradeshSchemes();
+      const existingKeys = new Set(Object.values(data.schemes).map((s) => s.stableSchemeKey));
       [...central.schemes, ...mp.schemes].forEach((s) => {
-        if (!data.schemes[s.id]) {
+        if (!data.schemes[s.id] && !existingKeys.has(s.stableSchemeKey)) {
           data.schemes[s.id] = s;
+          existingKeys.add(s.stableSchemeKey);
           mutated = true;
         }
       });
@@ -652,13 +690,57 @@ class SahayakStore {
       if (!fs.existsSync(dir)) {
         fs.mkdirSync(dir, { recursive: true });
       }
-      fs.writeFileSync(this.filePath, JSON.stringify(data, null, 2), "utf-8");
+      const temporaryPath = this.filePath + ".tmp";
+      fs.writeFileSync(temporaryPath, JSON.stringify(data, null, 2), { encoding: "utf-8", mode: 0o600 });
+      fs.renameSync(temporaryPath, this.filePath);
     } catch (e) {
       console.error("Failed saving sahayak_store.json:", e);
+      throw new Error("The data could not be saved.");
     }
   }
 
   // --- Users & Profiles ---
+  public getCitizenCredential(email: string): CitizenCredential | undefined {
+    return Object.values(this.data.credentials).find(c => c.email === email);
+  }
+
+  public registerCitizen(email: string, name: string, passwordHash: string, salt: string, language: "en" | "hi") {
+    if (this.getCitizenCredential(email)) throw new Error("ACCOUNT_EXISTS");
+    const now = new Date().toISOString();
+    const user: User = { id: "usr_" + randomUUID(), name, identifier: email, role: "citizen", createdAt: now };
+    const profile: CitizenProfile = { id: "prof_" + randomUUID(), ownerUserId: user.id, displayLabel: name, preferredLanguage: language, themePreference: "system", isHouseholdHead: true, facts: {}, createdAt: now, updatedAt: now };
+    const consent: ConsentRecord = { id: "cons_" + randomUUID(), subjectProfileId: profile.id, actorUserId: user.id, purpose: "profile_storage", scope: "Account and user-supplied profile information", language, noticeVersion: "citizen-account-v1", grantedAt: now, captureMethod: "explicit_checkbox" };
+    const next = { ...this.data, users: { ...this.data.users, [user.id]: user }, profiles: { ...this.data.profiles, [profile.id]: profile }, credentials: { ...this.data.credentials, [user.id]: { userId: user.id, email, passwordHash, salt, createdAt: now } }, consents: { ...this.data.consents, [consent.id]: consent } };
+    this.save(next); this.data = next;
+    return { user, profile };
+  }
+
+  public createCitizenSession(tokenHash: string, userId: string, expiresAt: number) {
+    const sessions = Object.fromEntries(Object.entries(this.data.citizenSessions).filter(([,s]) => s.expiresAt > Date.now()));
+    sessions[tokenHash] = { userId, expiresAt };
+    const next = { ...this.data, citizenSessions: sessions };
+    this.save(next); this.data = next;
+  }
+
+  public getCitizenSession(tokenHash: string): CitizenSession | undefined {
+    const session = this.data.citizenSessions[tokenHash];
+    return session && session.expiresAt > Date.now() && this.data.credentials[session.userId] && !this.data.users[session.userId]?.disabledAt ? session : undefined;
+  }
+
+  public revokeCitizenSession(tokenHash: string) {
+    if (!this.data.citizenSessions[tokenHash]) return;
+    const sessions = { ...this.data.citizenSessions }; delete sessions[tokenHash];
+    const next = { ...this.data, citizenSessions: sessions }; this.save(next); this.data = next;
+  }
+
+  public deleteCitizenAccount(userId: string) {
+    const ids = Object.values(this.data.profiles).filter(p => p.ownerUserId === userId).map(p => p.id);
+    ids.forEach(id => this.deleteProfileData(id));
+    Object.keys(this.data.households).forEach(id => { if (this.data.households[id].ownerUserId === userId) delete this.data.households[id]; });
+    Object.keys(this.data.notifications).forEach(id => { if (this.data.notifications[id].userId === userId) delete this.data.notifications[id]; });
+    Object.keys(this.data.citizenSessions).forEach(id => { if (this.data.citizenSessions[id].userId === userId) delete this.data.citizenSessions[id]; });
+    delete this.data.credentials[userId]; delete this.data.users[userId]; this.save(this.data);
+  }
   public getUser(userId: string): User | undefined {
     return this.data.users[userId];
   }
@@ -668,7 +750,7 @@ class SahayakStore {
     if (existing) return existing;
 
     const newUser: User = {
-      id: "usr_" + Date.now(),
+      id: "usr_" + randomUUID(),
       name,
       identifier,
       role,
@@ -715,47 +797,6 @@ class SahayakStore {
     return updatedFact;
   }
 
-  public createProfile(
-    userId: string,
-    displayLabel: string,
-    facts: Record<string, { value: any; valueType: ProfileFact["valueType"] }>
-  ): CitizenProfile {
-    const profileId = "prof_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
-    const now = new Date().toISOString();
-    const profileFacts: Record<string, ProfileFact> = {};
-
-    for (const [key, factData] of Object.entries(facts)) {
-      profileFacts[key] = {
-        id: "f_" + key + "_" + Date.now(),
-        profileId,
-        key,
-        value: factData.value,
-        valueType: factData.valueType,
-        provenance: "citizen_entered",
-        verificationStatus: "reviewed_by_citizen",
-        collectedAt: now,
-        lastConfirmedAt: now,
-        purpose: "eligibility_assessment",
-      };
-    }
-
-    const newProfile: CitizenProfile = {
-      id: profileId,
-      ownerUserId: userId,
-      displayLabel,
-      preferredLanguage: "en",
-      themePreference: "system",
-      isHouseholdHead: true,
-      facts: profileFacts,
-      createdAt: now,
-      updatedAt: now,
-    };
-
-    this.data.profiles[profileId] = newProfile;
-    this.save(this.data);
-    return newProfile;
-  }
-
   // --- Household ---
   public getHouseholdByUserId(userId: string): Household | undefined {
     return Object.values(this.data.households).find((h) => h.ownerUserId === userId);
@@ -779,7 +820,7 @@ class SahayakStore {
       this.data.households[hh.id] = hh;
     }
 
-    const memberProfileId = "prof_mem_" + Date.now();
+    const memberProfileId = "prof_mem_" + randomUUID();
     const memberProfile: CitizenProfile = {
       id: memberProfileId,
       ownerUserId: userId,
@@ -810,7 +851,7 @@ class SahayakStore {
     this.data.profiles[memberProfileId] = memberProfile;
 
     const newMember: HouseholdMember = {
-      id: "mem_" + Date.now(),
+      id: "mem_" + randomUUID(),
       householdId: hh.id,
       profileId: memberProfileId,
       relationshipLabel: relationship,
@@ -831,7 +872,7 @@ class SahayakStore {
     const idx = hh.members.findIndex((m) => m.id === memberId);
     if (idx !== -1) {
       const removed = hh.members.splice(idx, 1)[0];
-      delete this.data.profiles[removed.profileId];
+      this.deleteProfileData(removed.profileId);
       this.save(this.data);
       return true;
     }
@@ -873,7 +914,15 @@ class SahayakStore {
 
   // --- Schemes & Rules ---
   public getSchemes(): Scheme[] {
-    return Object.values(this.data.schemes);
+    // Older store files may already contain duplicate records from the former
+    // legacy/generated registry merge. Hide duplicates at the repository
+    // boundary without deleting user data or historical rule versions.
+    const seen = new Set<string>();
+    return Object.values(this.data.schemes).filter((scheme) => {
+      if (seen.has(scheme.stableSchemeKey)) return false;
+      seen.add(scheme.stableSchemeKey);
+      return true;
+    });
   }
 
   public getScheme(id: string): Scheme | undefined {
@@ -903,7 +952,8 @@ class SahayakStore {
 
     const slugMatch = schemesList.find((s) => {
       const cleanId = normalize(s.id);
-      if (cleanId === cleanQuery) return true;
+      const cleanKey = normalize(s.stableSchemeKey);
+      if (cleanId === cleanQuery || cleanKey === cleanQuery) return true;
 
       // Handle common acronyms and aliases
       if (cleanQuery === "pmfby" && cleanId.includes("pmfasalbima")) return true;
@@ -1001,7 +1051,7 @@ class SahayakStore {
       schemeId: scheme.id,
       versionNumber: newVersionNumber,
       verificationState: "active",
-      sourceSnapshotRefs: oldVersion?.sourceSnapshotRefs || [],
+      sourceSnapshotRefs: Array.from(new Set([...(oldVersion?.sourceSnapshotRefs || []), prop.sourceUrl])),
       lastVerifiedAt: new Date().toISOString().split("T")[0],
       draftedBy: "Source Change Engine",
       reviewedBy: reviewerName,
@@ -1009,10 +1059,16 @@ class SahayakStore {
       approvedAt: new Date().toISOString(),
       changeSummary: prop.summaryEn,
       supersedesVersionId: oldVersion?.id,
-      conditions: oldVersion ? [...oldVersion.conditions] : [],
+      conditions:
+        Array.isArray(prop.proposedRuleSnapshotJson?.conditions)
+          ? prop.proposedRuleSnapshotJson.conditions
+          : oldVersion
+            ? [...oldVersion.conditions]
+            : [],
     };
 
     this.data.ruleVersions[newVersionId] = newVersion;
+    if (oldVersion) oldVersion.verificationState = "retired";
     scheme.activeRuleVersionId = newVersionId;
     prop.status = "approved";
     prop.reviewedBy = reviewerName;
@@ -1069,6 +1125,15 @@ class SahayakStore {
     return this.data.auditEvents;
   }
 
+  public saveIngestionStaging(proposal: { id: string; [key: string]: any }): void {
+    this.data.ingestionStaging[proposal.id] = proposal;
+    this.save(this.data);
+  }
+
+  public getIngestionStaging(): any[] {
+    return Object.values(this.data.ingestionStaging);
+  }
+
   // --- Notifications ---
   public getNotifications(userId: string): NotificationRecord[] {
     return Object.values(this.data.notifications)
@@ -1076,11 +1141,13 @@ class SahayakStore {
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }
 
-  public markNotificationRead(id: string): void {
-    if (this.data.notifications[id]) {
+  public markNotificationRead(id: string, userId?: string): boolean {
+    if (this.data.notifications[id] && (!userId || this.data.notifications[id].userId === userId)) {
       this.data.notifications[id].read = true;
       this.save(this.data);
+      return true;
     }
+    return false;
   }
 
   // --- Reset/Export ---
@@ -1092,8 +1159,33 @@ class SahayakStore {
     this.data = getInitialStore();
     this.save(this.data);
   }
+
+  public deleteProfileData(profileId: string): boolean {
+    const profile = this.data.profiles[profileId];
+    if (!profile) return false;
+
+    Object.keys(this.data.documents).forEach((id) => {
+      if (this.data.documents[id].profileId === profileId) delete this.data.documents[id];
+    });
+    Object.keys(this.data.assessments).forEach((id) => {
+      if (this.data.assessments[id].profileId === profileId) delete this.data.assessments[id];
+    });
+    Object.keys(this.data.applications).forEach((id) => {
+      if (this.data.applications[id].profileId === profileId) delete this.data.applications[id];
+    });
+    Object.keys(this.data.consents).forEach((id) => {
+      if (this.data.consents[id].subjectProfileId === profileId) delete this.data.consents[id];
+    });
+    Object.values(this.data.households).forEach((household) => {
+      household.members = household.members.filter((member) => member.profileId !== profileId);
+    });
+    delete this.data.profiles[profileId];
+    this.save(this.data);
+    return true;
+  }
 }
 
 // Global singleton instance for server routes
-export const store = new SahayakStore();
+const storeGlobal = globalThis as typeof globalThis & { sahayakStoreInstance?: SahayakStore };
+export const store = storeGlobal.sahayakStoreInstance ??= new SahayakStore();
 export const sahayakStore = store;

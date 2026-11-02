@@ -8,14 +8,14 @@
 
 | Category | Status |
 |---|---|
-| Framework | Next.js 15 (App Router) + TypeScript |
+| Framework | Next.js 16 (App Router) + TypeScript |
 | Backend | Next.js API Routes (Node.js edge-compatible) |
-| Database | Atomic JSON store (`data/sahayak_store.json`) |
-| AI Layer | Gemini API (conversational only, non-eligibility) |
+| Database | Development JSON store (`data/sahayak_store.json`) |
+| AI Layer | Deterministic source-linked assistant; external LLM adapter not active |
 | Auth | Guest session + profile-based auth (`authContext.tsx`) |
-| Scheme Data | 100 verified schemes (50 Central + 50 MP) |
-| Tests | 9 unit tests passing |
-| Build | TypeScript clean (`npx tsc --noEmit` = 0 errors) |
+| Scheme Data | Canonical public registry generated from legacy and Central/MP source records |
+| Tests | Node test suite present; run in a Node-enabled environment |
+| Build | Must be verified in a Node-enabled environment |
 
 ---
 
@@ -99,4 +99,3 @@ src/
 | OCR on uploaded docs | Stub | Backend stub returns synthetic data |
 | Production auth | Guest + profile | Full OTP auth needs SMS gateway |
 | State schemes (non-MP) | Metadata only | Full rules require state portal partnerships |
-

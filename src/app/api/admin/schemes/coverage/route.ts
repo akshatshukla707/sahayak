@@ -1,13 +1,15 @@
 import { NextResponse } from 'next/server';
+import { requireDemoRole } from '@/lib/auth/serverAuthorization';
 import { INDIAN_STATES_AND_UTS, CENTRAL_GOVERNMENT_METADATA } from '@/lib/db/geoRegistry';
-import { generateCentralSchemes, generateMadhyaPradeshSchemes } from '@/lib/db/schemesData';
+import { store } from '@/lib/db/store';
 
-export async function GET() {
+export async function GET(request: Request) {
+  const denied = requireDemoRole(request, 'admin');
+  if (denied) return denied;
   try {
-    const centralBundle = generateCentralSchemes();
-    const mpBundle = generateMadhyaPradeshSchemes();
-    const verifiedCentral = centralBundle.schemes.length;
-    const verifiedMP = mpBundle.schemes.length;
+    const catalogue = store.getSchemes();
+    const verifiedCentral = catalogue.filter((scheme) => scheme.jurisdictionType === 'central').length;
+    const verifiedMP = catalogue.filter((scheme) => scheme.jurisdictionCode === 'MP').length;
     const totalVerifiedSchemes = verifiedCentral + verifiedMP;
 
     const stateBreakdown = INDIAN_STATES_AND_UTS.map((entry) => ({

@@ -1,14 +1,16 @@
 /**
  * SAHAYAK — Official Government Data Ingestion Layer
- * Uses Firecrawl SDK for structured web data acquisition from approved government portals.
+ * Uses Firecrawl HTTPS API for content capture from approved government portals.
  *
  * Key design principles:
  *  1. Allowlist-only: Only approved gov.in and nic.in domains are crawlable.
- *  2. robots.txt respected: Always sent to Firecrawl.
+ *  2. robots.txt checked before capture; unavailable policies require manual review.
  *  3. Human-in-the-loop: All ingested data goes to a staging queue for admin approval.
  *  4. No LLM fabrication: Extracted content is raw markdown — human or rules engine verifies.
  *  5. Rate-limited: Max 5 requests per run per domain.
  */
+import { robotsAllowed } from './robots.cjs';
+import { allowRequest } from '../auth/requestLimit';
 
 export interface IngestionTarget {
   url: string;
@@ -46,12 +48,13 @@ export const FIRECRAWL_DOMAIN_ALLOWLIST: string[] = [
   'india.gov.in',
   'pmkisan.gov.in',
   'pmjay.gov.in',
+  'beneficiary.nha.gov.in',
   'jansuraksha.gov.in',
   'scholarships.gov.in',
   'mp.gov.in',
   'mpbhulekh.gov.in',
   'ladlilaxmi.mp.gov.in',
-  'cmladlibahna.mp.gov.in',
+  'cmladlibehna.mp.gov.in',
   'samagra.gov.in',
   'socialsecurity.mp.gov.in',
   'labour.mp.gov.in',
@@ -63,7 +66,6 @@ export const FIRECRAWL_DOMAIN_ALLOWLIST: string[] = [
   'esic.gov.in',
   'nrega.nic.in',
   'pmfby.gov.in',
-  'fasalbeema.com',
   'up.gov.in',
   'rajasthan.gov.in',
   'karnataka.gov.in',
@@ -80,17 +82,9 @@ export const FIRECRAWL_DOMAIN_ALLOWLIST: string[] = [
 
 export function isDomainAllowed(url: string): boolean {
   try {
-    const { hostname } = new URL(url);
-    // Sovereign Indian government domain suffixes
-    if (
-      hostname.endsWith('.gov.in') ||
-      hostname.endsWith('.nic.in') ||
-      hostname === 'gov.in' ||
-      hostname === 'nic.in' ||
-      hostname.endsWith('.mp.gov.in')
-    ) {
-      return true;
-    }
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port) return false;
+    const { hostname } = parsed;
     return FIRECRAWL_DOMAIN_ALLOWLIST.some(
       (allowed) => hostname === allowed || hostname.endsWith('.' + allowed)
     );
@@ -101,7 +95,7 @@ export function isDomainAllowed(url: string): boolean {
 
 /**
  * Scrape a single approved government URL using Firecrawl.
- * Returns a configuration error if FIRECRAWL_API_KEY is not set.
+ * Falls back gracefully if FIRECRAWL_API_KEY is not set.
  */
 export async function scrapeGovernmentUrl(
   url: string,
@@ -128,7 +122,21 @@ export async function scrapeGovernmentUrl(
   }
 
   try {
-    const response = await fetch('https://api.firecrawl.dev/v2/scrape', {
+    const target = new URL(url);
+    if (!allowRequest(`source:${target.hostname}`,5,60000)) throw new Error('Source rate limit reached. Retry after one minute.');
+    const policy = await fetch(new URL('/robots.txt',target), { redirect:'error', signal:AbortSignal.timeout(10000), headers:{'User-Agent':'SAHAYAK/1.0'} });
+    if (policy.status !== 404) {
+      if (!policy.ok) throw new Error('Robots policy unavailable. Manual source verification required.');
+      const policyText = await policy.text();
+      if (policyText.length > 100000 || !robotsAllowed(policyText,target.pathname+target.search)) throw new Error('Crawling not permitted by robots policy. Use manual verification.');
+    }
+    // Use Firecrawl's HTTPS API directly so the feature works immediately
+    // after adding an API key; no optional SDK installation is required.
+    const endpoint = process.env.FIRECRAWL_API_URL || 'https://api.firecrawl.dev/v1/scrape';
+    if (new URL(endpoint).origin !== 'https://api.firecrawl.dev') throw new Error('Unsupported Firecrawl endpoint.');
+    const response = await fetch(endpoint, {
+      signal: AbortSignal.timeout(60000),
+      redirect: 'error',
       method: 'POST',
       headers: {
         Authorization: `Bearer ${apiKey}`,
@@ -140,25 +148,28 @@ export async function scrapeGovernmentUrl(
         onlyMainContent: true,
         waitFor: 1000,
       }),
-      signal: AbortSignal.timeout(60_000),
     });
     const result = await response.json().catch(() => ({}));
 
-    if (!response.ok || !result.success) {
+    if (!response.ok || result.success === false) {
       return {
         url,
         success: false,
         scrapedAt,
-        error: result.error || `Firecrawl returned HTTP ${response.status}`,
+        error: result.error || result.message || `Firecrawl returned HTTP ${response.status}`,
       };
     }
+
+    const data = result.data || result;
+    if (typeof data.markdown !== 'string' || !data.markdown.trim() || data.markdown.length > 1000000) throw new Error('Source returned empty or oversized content. Manual review required.');
+    if (data.metadata?.statusCode >= 400) throw new Error('Official source is unavailable or access restricted.');
 
     return {
       url,
       success: true,
-      markdown: result.data?.markdown || '',
-      title: result.data?.metadata?.title || url,
-      statusCode: result.data?.metadata?.statusCode || 200,
+      markdown: data.markdown || '',
+      title: data.metadata?.title || url,
+      statusCode: data.metadata?.statusCode || response.status || 200,
       scrapedAt,
     };
   } catch (err: any) {
@@ -233,8 +244,8 @@ export const RECOMMENDED_INGESTION_TARGETS: IngestionTarget[] = [
     jurisdictionCode: 'CENTRAL',
   },
   {
-    url: 'https://cmladlibahna.mp.gov.in',
-    domain: 'cmladlibahna.mp.gov.in',
+    url: 'https://cmladlibehna.mp.gov.in',
+    domain: 'cmladlibehna.mp.gov.in',
     schemeHint: 'Mukhyamantri Ladli Behna Yojana MP',
     category: 'WOMEN_WELFARE',
     jurisdictionCode: 'MP',

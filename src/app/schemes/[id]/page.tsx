@@ -35,7 +35,7 @@ export default function SchemeDetailPage() {
     setLoading(true);
     try {
       // Guests should only fetch scheme info, never personal assessment
-      const profileParam = isGuest ? "" : `?profileId=${profile?.id || "prof_demo_citizen"}`;
+       const profileParam = !isGuest && profile?.id ? `?profileId=${encodeURIComponent(profile.id)}` : "";
       const res = await fetch(`/api/schemes/${params.id}${profileParam}`);
       if (res.ok) {
         const json = await res.json();
@@ -113,7 +113,7 @@ export default function SchemeDetailPage() {
                   ? "व्यक्तिगत पात्रता जांचने के लिए साइन इन करें"
                   : "Sign in to check your personalised eligibility"}
               </span>
-              <Link href="/auth/login" className="font-bold underline underline-offset-2 ml-1">
+               <Link href="/login" className="font-bold underline underline-offset-2 ml-1">
                 {language === "hi" ? "साइन इन" : "Sign in"}
               </Link>
             </div>
@@ -197,7 +197,7 @@ export default function SchemeDetailPage() {
                 : "Guest users will never see 'Likely Eligible' or pre-calculated eligibility results. Create a free account for personalised guidance."}
             </p>
             <Link
-              href="/auth/login"
+              href="/login?mode=register"
               className="mt-2 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-sky-600 hover:bg-sky-500 text-white transition-all"
             >
               {language === "hi" ? "खाता बनाएं / साइन इन करें" : "Create Account or Sign In"}
@@ -225,7 +225,9 @@ export default function SchemeDetailPage() {
               <li key={i} className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-400">
                 <span className="mt-0.5 w-1.5 h-1.5 rounded-full bg-sky-500 shrink-0" />
                 <span>
-                  {language === "hi" && cond.labelHi ? cond.labelHi : cond.label}
+                  {language === "hi"
+                    ? cond.explanationHi || cond.labelHi || cond.label || cond.factKey
+                    : cond.explanationEn || cond.label || cond.factKey}
                 </span>
               </li>
             ))}

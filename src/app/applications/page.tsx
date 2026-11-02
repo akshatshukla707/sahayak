@@ -19,7 +19,7 @@ import Link from "next/link";
 
 export default function ApplicationsPage() {
   const { t, language } = useI18n();
-  const { profile } = useAuth();
+  const { profile, isGuest } = useAuth();
 
   const [applications, setApplications] = useState<ApplicationRecord[]>([]);
   const [selectedAppId, setSelectedAppId] = useState<string | null>(null);
@@ -28,7 +28,12 @@ export default function ApplicationsPage() {
   const fetchApps = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/applications?profileId=${profile?.id || "prof_demo_citizen"}`);
+      if (!profile?.id || isGuest) {
+        setApplications([]);
+        setLoading(false);
+        return;
+      }
+      const res = await fetch(`/api/applications?profileId=${encodeURIComponent(profile.id)}`);
       if (res.ok) {
         const data = await res.json();
         setApplications(data.applications || []);
@@ -45,9 +50,20 @@ export default function ApplicationsPage() {
 
   useEffect(() => {
     fetchApps();
-  }, [profile?.id]);
+  }, [profile?.id, isGuest]);
 
   const selectedApp = applications.find((a) => a.id === selectedAppId);
+
+  if (isGuest) {
+    return (
+      <div className="max-w-xl mx-auto py-20 text-center space-y-4">
+        <ClipboardList className="w-10 h-10 mx-auto text-sky-500" />
+        <h1 className="text-xl font-bold text-slate-900 dark:text-white">Sign in to track applications</h1>
+        <p className="text-sm text-slate-500">Guest users can prepare public information but application records belong to a citizen profile.</p>
+        <Link href="/schemes" className="inline-flex px-4 py-2 rounded-xl bg-sky-600 text-white text-sm font-bold">Explore schemes</Link>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8 max-w-5xl mx-auto">

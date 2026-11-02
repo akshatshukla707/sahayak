@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from 'next/link';
+import { ProfileBasics } from '@/components/profile/ProfileBasics';
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth/authContext";
 import {
@@ -20,16 +22,31 @@ import {
 
 export default function ProfileAndPrivacyPage() {
   const { t, language } = useI18n();
-  const { profile, user, sharedDeviceMode, setSharedDeviceMode, logoutAndClearSession, refreshProfile } = useAuth();
+  const { profile, user, sharedDeviceMode, setSharedDeviceMode, logoutAndClearSession, refreshProfile, isGuest } = useAuth();
 
   const [downloading, setDownloading] = useState(false);
   const [editingFact, setEditingFact] = useState<{ key: string; value: any; type: string } | null>(null);
   const [editValue, setEditValue] = useState<string>("");
   const [savingFact, setSavingFact] = useState(false);
 
+  if (isGuest) {
+    return (
+      <div className="max-w-xl mx-auto py-20 text-center space-y-4">
+        <User className="w-10 h-10 mx-auto text-sky-500" />
+        <h1 className="text-xl font-bold text-slate-900 dark:text-white">Sign in to manage your profile</h1>
+        <p className="text-sm text-slate-500">Guest sessions do not contain private profile facts or documents.</p>
+        <Link href="/login" className="inline-flex px-5 py-3 bg-teal-700 text-white rounded-xl font-medium">{language==='hi'?'साइन इन करें या खाता बनाएं':'Sign in or create an account'}</Link>
+      </div>
+    );
+  }
+
   const handleExportData = () => {
     setDownloading(true);
-    window.location.href = `/api/privacy/export?profileId=${profile?.id || "prof_demo_citizen"}`;
+    if (!profile?.id) {
+      setDownloading(false);
+      return;
+    }
+    window.location.href = `/api/privacy/export?profileId=${encodeURIComponent(profile.id)}`;
     setTimeout(() => setDownloading(false), 1500);
   };
 
@@ -105,6 +122,7 @@ export default function ProfileAndPrivacyPage() {
       </div>
 
       {/* Shared Computer / Kiosk Mode Setting (Feature 10) */}
+      <ProfileBasics key={profile?.id}/>
       <div className="p-6 rounded-2xl bg-amber-50/80 dark:bg-amber-950/20 border border-amber-300 dark:border-amber-800 space-y-4 shadow-xs">
         <div className="flex items-start justify-between flex-wrap gap-4">
           <div className="space-y-1">
@@ -146,7 +164,7 @@ export default function ProfileAndPrivacyPage() {
             Active Citizen Profile Facts ({Object.keys(profile?.facts || {}).length} facts)
           </h3>
           <span className="text-[11px] text-slate-500">
-            {language === "hi" ? "तथ्य को संशोधित करने के लिए एडिट पर क्लिक करें" : "Click edit to update verified facts"}
+                  {language === "hi" ? "जानकारी बदलने के लिए एडिट पर क्लिक करें" : "Click edit to update your details"}
           </span>
         </div>
 
@@ -233,8 +251,8 @@ export default function ProfileAndPrivacyPage() {
 
               <div className="p-3 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 text-[11px] text-sky-900 dark:text-sky-300">
                 {language === "hi"
-                  ? "इस तथ्य को सहेजने पर इसकी प्रोवेनेंस 'citizen_reviewed' के रूप में रिकॉर्ड होगी और नियमों का पुनर्परीक्षण किया जाएगा।"
-                  : "Updating will record provenance as 'citizen_reviewed' and trigger deterministic re-evaluation of scheme eligibility."}
+                   ? "यह जानकारी आपके द्वारा दी गई मानी जाएगी, आधिकारिक रूप से सत्यापित नहीं।"
+                   : "This will be saved as information you supplied, not as officially verified information."}
               </div>
 
               <div className="flex justify-end space-x-2 pt-2">
@@ -290,7 +308,13 @@ export default function ProfileAndPrivacyPage() {
           </p>
           <div className="pt-2">
             <button
-              onClick={() => alert("Erasure request logged in audit events. All records purged.")}
+              onClick={async () => {
+                if (!profile?.id || !confirm("Delete this profile, documents, and application records permanently?")) return;
+                const response = await fetch(`/api/privacy/delete?profileId=${encodeURIComponent(profile.id)}`, { method: "DELETE" });
+                if (response.ok) logoutAndClearSession();
+                else alert("The deletion request could not be completed.");
+              }}
+              disabled={!profile}
               className="px-4 py-2 text-xs font-semibold rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100"
             >
               {t.privacy.deleteAccount}

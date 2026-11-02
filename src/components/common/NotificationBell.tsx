@@ -13,9 +13,11 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
+import { useAuth } from "@/lib/auth/authContext";
 
 export function NotificationBell() {
   const { language } = useI18n();
+  const { user, isGuest } = useAuth();
   const [notifications, setNotifications] = useState<NotificationRecord[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
@@ -23,7 +25,12 @@ export function NotificationBell() {
 
   const fetchNotifications = async () => {
     try {
-      const res = await fetch("/api/notifications?userId=usr_demo_citizen");
+      if (!user?.id || isGuest) {
+        setNotifications([]);
+        setUnreadCount(0);
+        return;
+      }
+      const res = await fetch(`/api/notifications?userId=${encodeURIComponent(user.id)}`);
       if (res.ok) {
         const data = await res.json();
         setNotifications(data.notifications || []);
@@ -38,7 +45,7 @@ export function NotificationBell() {
     fetchNotifications();
     const interval = setInterval(fetchNotifications, 20000);
     return () => clearInterval(interval);
-  }, []);
+  }, [user?.id, isGuest]);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -55,7 +62,12 @@ export function NotificationBell() {
 
   const markAsRead = async (id: string) => {
     try {
-      await fetch(`/api/notifications/${id}/read`, { method: "POST" });
+      if (!user?.id || isGuest) return;
+      await fetch(`/api/notifications/${id}/read`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: user.id }),
+      });
       setNotifications((prev) =>
         prev.map((n) => (n.id === id ? { ...n, read: true } : n))
       );

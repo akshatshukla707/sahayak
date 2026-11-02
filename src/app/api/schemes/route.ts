@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { store } from "@/lib/db/store";
 import { RulesEngine } from "@/lib/rules_engine/engine";
+import { requireProfile } from '@/lib/auth/citizenSession';
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +10,8 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const category = searchParams.get("category");
     const jurisdiction = searchParams.get("jurisdiction");
-    const profileId = searchParams.get("profileId") || "prof_demo_citizen";
+    const profileId = searchParams.get("profileId");
+    const publicOnly = searchParams.get("publicOnly") === "true" || !profileId;
 
     let schemes = store.getSchemes();
 
@@ -21,7 +23,9 @@ export async function GET(request: Request) {
       schemes = schemes.filter((s) => s.jurisdictionType === jurisdiction);
     }
 
-    const profile = store.getProfile(profileId) || store.getProfile("prof_demo_citizen")!;
+    const access = publicOnly ? undefined : requireProfile(request,profileId);
+    if(access?.error)return access.error;
+    const profile = access?.profile;
 
     // Annotate each scheme with deterministic evaluation result and sources
     const annotated = schemes.map((scheme) => {
@@ -29,7 +33,7 @@ export async function GET(request: Request) {
       const sources = store.getSchemeSources(scheme.id);
 
       let assessment = null;
-      if (rule) {
+      if (rule && profile) {
         assessment = RulesEngine.evaluateScheme({
           profile,
           ruleVersion: rule,
@@ -45,7 +49,7 @@ export async function GET(request: Request) {
       };
     });
 
-    return NextResponse.json({ schemes: annotated });
+    return NextResponse.json({ schemes: annotated, personalized: Boolean(profile) });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }

@@ -62,8 +62,8 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/admin" className="hover:text-sky-600 dark:hover:text-sky-400 transition-colors">
-                  {t.nav.admin}
+                 <Link href="/staff" className="hover:text-sky-600 dark:hover:text-sky-400 transition-colors">
+                   {language === 'hi' ? 'कर्मचारी प्रवेश' : 'Staff sign-in'}
                 </Link>
               </li>
             </ul>
@@ -77,7 +77,7 @@ export function Footer() {
             <div className="space-y-1.5 text-[11px]">
               <div className="flex items-center space-x-1.5 text-emerald-600 dark:text-emerald-400">
                 <Lock className="w-3.5 h-3.5 shrink-0" />
-                <span>Zero Password/OTP Storage</span>
+                <span>{language==='hi'?'सरकारी पासवर्ड या OTP न दें':'No government passwords or OTPs'}</span>
               </div>
               <div className="flex items-center space-x-1.5 text-sky-600 dark:text-sky-400">
                 <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
@@ -85,7 +85,7 @@ export function Footer() {
               </div>
               <div className="flex items-center space-x-1.5 text-teal-600 dark:text-teal-400">
                 <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                <span>Strict Household Isolation</span>
+                <span>{language === 'hi' ? 'निजी दस्तावेज़ों के लिए डेमो संग्रह' : 'Demo document storage'}</span>
               </div>
             </div>
             <div className="pt-2">

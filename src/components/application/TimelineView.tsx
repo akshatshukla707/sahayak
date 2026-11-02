@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { ApplicationRecord, ApplicationStage, StatusSource } from "@/lib/db/models";
 import { useI18n } from "@/lib/i18n";
+import { useAuth } from "@/lib/auth/authContext";
 import {
   CheckCircle2,
   Clock,
@@ -31,6 +32,7 @@ const allStages: { stage: ApplicationStage; labelEn: string; labelHi: string }[]
 
 export function TimelineView({ application, onEventAdded }: TimelineViewProps) {
   const { t, language } = useI18n();
+  const { profile } = useAuth();
   const [showAddModal, setShowAddModal] = useState(false);
   const [newStage, setNewStage] = useState<ApplicationStage>("under_review");
   const [title, setTitle] = useState("");
@@ -49,7 +51,8 @@ export function TimelineView({ application, onEventAdded }: TimelineViewProps) {
       const res = await fetch(`/api/applications/${application.id}/timeline`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+          body: JSON.stringify({
+            profileId: profile?.id,
           stage: newStage,
           titleEn: title,
           titleHi: title,

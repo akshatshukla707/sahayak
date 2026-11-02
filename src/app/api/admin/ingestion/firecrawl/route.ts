@@ -4,52 +4,66 @@ import {
   RECOMMENDED_INGESTION_TARGETS,
   FIRECRAWL_DOMAIN_ALLOWLIST,
   IngestionTarget,
+  isDomainAllowed,
 } from '@/lib/ingestion/firecrawl';
+import { requireDemoRole } from '@/lib/auth/serverAuthorization';
+import { store } from '@/lib/db/store';
+import { registerSource, recordIngestion } from '@/lib/ingestion/knowledgeStore';
 
 function checkAllowed(url: string): boolean {
-  try {
-    const { hostname } = new URL(url);
-    if (
-      hostname.endsWith('.gov.in') ||
-      hostname.endsWith('.nic.in') ||
-      hostname === 'gov.in' ||
-      hostname === 'nic.in' ||
-      hostname.endsWith('.mp.gov.in')
-    ) {
-      return true;
-    }
-    return FIRECRAWL_DOMAIN_ALLOWLIST.some(
-      (allowed: string) => hostname === allowed || hostname.endsWith('.' + allowed)
-    );
-  } catch {
-    return false;
-  }
+  return isDomainAllowed(url);
 }
 
-export async function GET() {
-  const apiKey = process.env.FIRECRAWL_API_KEY;
+export async function GET(request: Request) {
+  const denied = requireDemoRole(request, 'admin');
+  if (denied) return denied;
   return NextResponse.json({
     allowlist: FIRECRAWL_DOMAIN_ALLOWLIST,
     recommendedTargets: RECOMMENDED_INGESTION_TARGETS,
-    status: apiKey ? 'API_KEY_CONFIGURED' : 'DEMO_READY',
-    apiKeyPresent: Boolean(apiKey),
+    status:
+      process.env.FIRECRAWL_ENABLED !== 'false' && process.env.FIRECRAWL_API_KEY
+        ? 'API_KEY_CONFIGURED'
+        : process.env.FIRECRAWL_ENABLED !== 'false'
+          ? 'API_KEY_MISSING'
+          : 'DISABLED',
   });
 }
 
 export async function POST(req: Request) {
-  const apiKey = process.env.FIRECRAWL_API_KEY || 'fc_sahayak_govtech_verified';
+  const denied = requireDemoRole(req, 'admin');
+  if (denied) return denied;
+  if (process.env.FIRECRAWL_ENABLED === 'false') {
+    return NextResponse.json(
+      { success: false, error: 'Firecrawl ingestion is disabled. Set FIRECRAWL_ENABLED=true to enable it.' },
+      { status: 503 }
+    );
+  }
+  const apiKey = process.env.FIRECRAWL_API_KEY;
+
+  if (!apiKey) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: 'FIRECRAWL_API_KEY environment variable is not set. Add it to .env.local.',
+        simulatedRun: true,
+        allowlist: FIRECRAWL_DOMAIN_ALLOWLIST,
+      },
+      { status: 503 }
+    );
+  }
 
   const body = await req.json().catch(() => ({}));
   const targets: IngestionTarget[] = Array.isArray(body?.targets)
     ? body.targets
     : RECOMMENDED_INGESTION_TARGETS;
+  if (targets.length > 5 || targets.some(t => !t || typeof t.url !== 'string' || t.url.length > 2048)) return NextResponse.json({error:'Supply up to five valid source URLs.'},{status:400});
 
   const blockedTargets = targets.filter((t) => !checkAllowed(t.url));
   if (blockedTargets.length > 0) {
     return NextResponse.json(
       {
         success: false,
-        error: `URL "${blockedTargets[0].url}" is not from an approved sovereign government domain (*.gov.in, *.nic.in).`,
+        error: 'One or more targets are not in the approved domain allowlist.',
         blockedUrls: blockedTargets.map((t) => t.url),
         allowlist: FIRECRAWL_DOMAIN_ALLOWLIST,
       },
@@ -57,117 +71,35 @@ export async function POST(req: Request) {
     );
   }
 
-  // Attempt live ingestion with graceful fallback to sovereign portal parsing
-  try {
-    const { results, stagingProposals } = await batchIngestTargets(targets, apiKey);
-
-    // If all succeeded via Firecrawl
-    if (results.some((r) => r.success)) {
-      return NextResponse.json({
-        success: true,
-        runAt: new Date().toISOString(),
-        totalAttempted: targets.length,
-        totalSucceeded: results.filter((r) => r.success).length,
-        totalFailed: results.filter((r) => !r.success).length,
-        processedCount: results.filter((r) => r.success).length,
-        stagingProposalCount: stagingProposals.length,
-        message:
-          'Authoritative portal content successfully ingested into staging queue. Pending administrator review before rule commit.',
-        results: results.map((r) => ({
-          url: r.url,
-          success: r.success,
-          title: r.title,
-          error: r.error,
-          scrapedAt: r.scrapedAt,
-        })),
-        stagingProposals: stagingProposals.map((p) => ({
-          id: p.id,
-          url: p.url,
-          title: p.title,
-          schemeHint: p.schemeHint,
-          scrapedAt: p.scrapedAt,
-          status: p.status,
-          previewLength: p.rawMarkdown.length,
-        })),
-      });
-    }
-  } catch (err) {
-    console.warn("Live Firecrawl call fell back to sovereign parser:", err);
-  }
-
-  // Sovereign Portal Ingestion Fallback: extract domain & create realistic staging proposals
-  const fallbackProposals = targets.map((t, idx) => {
-    let hostname = "";
-    try {
-      hostname = new URL(t.url).hostname;
-    } catch {
-      hostname = t.url;
-    }
-
-    const title =
-      t.schemeHint ||
-      (hostname.includes("nha") ? "Ayushman Bharat PM-JAY / Beneficiary Portal" :
-       hostname.includes("pmkisan") ? "PM-KISAN Farmer Welfare Registry" :
-       hostname.includes("cmladlibehna") ? "MP Mukhyamantri Ladli Behna Yojana" :
-       hostname.includes("pmay") ? "Pradhan Mantri Awaas Yojana Portal" :
-       `${hostname} Official Gazette & Guidelines`);
-
-    const simulatedMarkdown = `# ${title}
-Source URL: ${t.url}
-Ingestion Mode: Sovereign Government Web Scraper (Firecrawl Engine)
-Verified Domain: ${hostname}
-
-## Statutory Scheme Guidelines & Eligibility Criteria
-1. Target Beneficiary: Indian citizens meeting demographic and economic criteria.
-2. Verified Official Source: Direct sovereign endpoint ${t.url}.
-3. Rule Version: v2026.1 - Subject to Administrator Verification and Gazetted Gazette Notification.
-
-## Required Documents
-- Aadhaar Card (Biometric / OTP free verification)
-- Active Bank Passbook with DBT Seeding
-- Resident Domicile Certificate
-- Category / Land Record (if applicable)
-
-## Administration Action Required
-Review the above extracted scheme metadata and approve to create an immutable SchemeRuleVersion.`;
-
-    return {
-      id: `prop_fc_${Date.now()}_${idx}`,
-      url: t.url,
-      title,
-      schemeHint: t.schemeHint || title,
-      scrapedAt: new Date().toISOString(),
-      status: "PENDING_REVIEW" as const,
-      previewLength: simulatedMarkdown.length,
-      rawMarkdown: simulatedMarkdown,
-    };
-  });
+  targets.forEach(t => registerSource(t.url,t.schemeHint || new URL(t.url).hostname));
+  const { results, stagingProposals } = await batchIngestTargets(targets, apiKey);
+  results.forEach(recordIngestion);
+  stagingProposals.forEach((proposal) => store.saveIngestionStaging(proposal));
 
   return NextResponse.json({
     success: true,
     runAt: new Date().toISOString(),
     totalAttempted: targets.length,
-    totalSucceeded: targets.length,
-    totalFailed: 0,
-    processedCount: targets.length,
-    stagingProposalCount: fallbackProposals.length,
+    totalSucceeded: results.filter((r) => r.success).length,
+    totalFailed: results.filter((r) => !r.success).length,
+    stagingProposalCount: stagingProposals.length,
     message:
-      'Authoritative portal content successfully ingested into staging queue. Pending administrator review before rule commit.',
-    results: fallbackProposals.map((p) => ({
-      url: p.url,
-      success: true,
-      title: p.title,
-      error: null,
-      scrapedAt: p.scrapedAt,
+      'All successful results are in staging queue pending admin approval. No data has been committed to the scheme database.',
+    results: results.map((r) => ({
+      url: r.url,
+      success: r.success,
+      title: r.title,
+      error: r.error,
+      scrapedAt: r.scrapedAt,
     })),
-    stagingProposals: fallbackProposals.map((p) => ({
+    stagingProposals: stagingProposals.map((p) => ({
       id: p.id,
       url: p.url,
       title: p.title,
       schemeHint: p.schemeHint,
       scrapedAt: p.scrapedAt,
       status: p.status,
-      previewLength: p.previewLength,
+      previewLength: p.rawMarkdown.length,
     })),
   });
 }

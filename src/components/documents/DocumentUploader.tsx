@@ -11,12 +11,14 @@ interface DocumentUploaderProps {
 }
 
 export function DocumentUploader({ profileId, onUploaded }: DocumentUploaderProps) {
-  const { t } = useI18n();
-  const [docType, setDocType] = useState<DocumentType>("land_record");
+  const { t, language } = useI18n();
+  const [docType, setDocType] = useState<DocumentType>("other");
   const [filename, setFilename] = useState("");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
 
   const documentOptions: { type: DocumentType; label: string }[] = [
+    { type: 'other', label: language==='hi'?'अन्य दस्तावेज़':'Other document' },
     { type: "land_record", label: t.documents.landRecord },
     { type: "bank_passbook", label: t.documents.bankPassbook },
     { type: "income_certificate", label: t.documents.incomeCert },
@@ -28,8 +30,8 @@ export function DocumentUploader({ profileId, onUploaded }: DocumentUploaderProp
 
   const handleSimulateUpload = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!filename.trim()) {
-      alert("Please enter a sample document filename to upload.");
+    if (!filename.trim() && !selectedFile) {
+      alert("Choose a document file or enter a demo filename.");
       return;
     }
 
@@ -41,14 +43,15 @@ export function DocumentUploader({ profileId, onUploaded }: DocumentUploaderProp
         body: JSON.stringify({
           profileId,
           documentType: docType,
-          filename: filename.endsWith(".pdf") || filename.endsWith(".jpg") ? filename : `${filename}.pdf`,
-          sizeBytes: Math.floor(180000 + Math.random() * 250000),
-          mimeType: filename.endsWith(".jpg") ? "image/jpeg" : "application/pdf",
+          filename: selectedFile?.name || (filename.endsWith(".pdf") || filename.endsWith(".jpg") ? filename : `${filename}.pdf`),
+          sizeBytes: selectedFile?.size || 250000,
+          mimeType: selectedFile?.type || (filename.endsWith(".jpg") ? "image/jpeg" : "application/pdf"),
         }),
       });
 
       if (res.ok) {
         setFilename("");
+        setSelectedFile(null);
         onUploaded();
       } else {
         alert("Upload failed");
@@ -88,31 +91,42 @@ export function DocumentUploader({ profileId, onUploaded }: DocumentUploaderProp
         </div>
 
         <div>
-          <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-            Document File Name / Sample
+            <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+             Document file
           </label>
-          <div className="flex space-x-2">
+          <div className="flex flex-col gap-2">
             <input
               type="text"
               value={filename}
               onChange={(e) => setFilename(e.target.value)}
-              placeholder="e.g. Khasra_Khatoni_2026.pdf or SBI_Passbook.jpg"
-              className="flex-1 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+              placeholder="Choose a file or use a demo filename"
+              aria-label={language==='hi'?'दस्तावेज़ का नाम':'Document filename'}
+              className="min-w-0 w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+            />
+            <input
+              type="file"
+              accept=".pdf,.png,.jpg,.jpeg,.webp"
+              onChange={(event) => {
+                const file = event.target.files?.[0] || null;
+                setSelectedFile(file);
+                if (file) setFilename(file.name);
+              }}
+              className="w-full mt-2 text-[11px] text-slate-500 file:mr-2 file:rounded-lg file:border-0 file:bg-sky-50 file:px-3 file:py-1.5 file:font-semibold file:text-sky-700"
             />
             <button
               type="submit"
-              disabled={uploading || !filename.trim()}
+              disabled={uploading || (!filename.trim() && !selectedFile)}
               className="px-4 py-2 font-bold text-white bg-sky-600 hover:bg-sky-500 disabled:opacity-50 rounded-xl transition-all shadow-xs flex items-center space-x-1"
             >
               <UploadCloud className="w-4 h-4" />
-              <span>{uploading ? t.common.loading : "Upload & OCR"}</span>
+              <span>{uploading ? t.common.loading : language==='hi'?'दस्तावेज़ विवरण सहेजें':'Save document details'}</span>
             </button>
           </div>
         </div>
 
         <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-navy-900/60 border border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 flex items-center space-x-1.5">
           <Shield className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-          <span>All uploaded documents are privately stored and never shared without citizen approval.</span>
+           <span>{language==='hi'?'यह सुविधा केवल दस्तावेज़ का नाम और विवरण सहेजती है। फ़ाइल सामग्री अपलोड नहीं होती और OCR नहीं चलता।':'This prototype saves document names and metadata only. File contents are not uploaded and OCR is not performed.'}</span>
         </div>
       </form>
     </div>

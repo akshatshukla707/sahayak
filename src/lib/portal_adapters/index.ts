@@ -4,6 +4,7 @@ import { PmayGPortalAdapter } from "./pmayGAdapter";
 import { LadliBehnaPortalAdapter } from "./ladliBehnaAdapter";
 import { PmJayPortalAdapter } from "./pmJayAdapter";
 import { NsapPortalAdapter } from "./nsapAdapter";
+import { GenericPortalAdapter } from "./genericAdapter";
 
 export * from "./adapterInterface";
 export * from "./pmKisanAdapter";
@@ -11,6 +12,7 @@ export * from "./pmayGAdapter";
 export * from "./ladliBehnaAdapter";
 export * from "./pmJayAdapter";
 export * from "./nsapAdapter";
+export * from "./genericAdapter";
 
 export function getPortalAdapter(schemeId: string): PortalAdapter {
   switch (schemeId) {
@@ -25,7 +27,6 @@ export function getPortalAdapter(schemeId: string): PortalAdapter {
     case "scheme_nsap_ignoaps":
       return new NsapPortalAdapter();
     default:
-      // Fallback to PM-KISAN adapter with adjusted schemeId
-      return new PmKisanPortalAdapter();
+      return new GenericPortalAdapter(schemeId);
   }
 }

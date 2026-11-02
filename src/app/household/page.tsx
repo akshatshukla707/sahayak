@@ -19,7 +19,7 @@ import Link from "next/link";
 
 export default function HouseholdPage() {
   const { t, language } = useI18n();
-  const { profile, switchProfile } = useAuth();
+  const { profile, switchProfile, isGuest } = useAuth();
 
   const [members, setMembers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -36,7 +36,12 @@ export default function HouseholdPage() {
   const fetchMembers = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/citizen/household");
+      if (!profile?.id || isGuest) {
+        setMembers([]);
+        setLoading(false);
+        return;
+      }
+      const res = await fetch(`/api/citizen/household?profileId=${encodeURIComponent(profile.id)}`);
       if (res.ok) {
         const data = await res.json();
         setMembers(data.members || []);
@@ -50,7 +55,17 @@ export default function HouseholdPage() {
 
   useEffect(() => {
     fetchMembers();
-  }, []);
+  }, [profile?.id, isGuest]);
+
+  if (isGuest) {
+    return (
+      <div className="max-w-xl mx-auto py-20 text-center space-y-4">
+        <Users className="w-10 h-10 mx-auto text-sky-500" />
+        <h1 className="text-xl font-bold text-slate-900 dark:text-white">Sign in to manage household profiles</h1>
+        <p className="text-sm text-slate-500">Household information is private and is not collected in a guest session.</p>
+      </div>
+    );
+  }
 
   const handleAddMember = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -67,6 +82,7 @@ export default function HouseholdPage() {
         body: JSON.stringify({
           fullName,
           relationship,
+          profileId: profile?.id,
           consentConfirmed: true,
           facts: {
             age,
@@ -97,7 +113,7 @@ export default function HouseholdPage() {
     if (!confirm("Are you sure you want to remove this family member and clear their eligibility profile?")) return;
 
     try {
-      const res = await fetch(`/api/citizen/household?memberId=${memberId}`, {
+      const res = await fetch(`/api/citizen/household?memberId=${encodeURIComponent(memberId)}&profileId=${encodeURIComponent(profile?.id || "")}`, {
         method: "DELETE",
       });
       if (res.ok) {
