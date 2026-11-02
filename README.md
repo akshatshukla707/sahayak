@@ -99,7 +99,7 @@ Copy `.env.example` to `.env.local`:
 ```bash
 cp .env.example .env.local
 ```
-The included assistant runs through the deterministic, source-linked knowledge layer. A future provider adapter can use `GEMINI_API_KEY`, but the current build does not require an external LLM.
+ The assistant always uses the deterministic, source-linked knowledge layer as its authority. An optional server-side Gemini wording adapter can use `GEMINI_API_KEY`; it does not determine eligibility or change official scheme facts.
 
 ### 3. Run Automated Tests
 Execute the deterministic rules engine test suite:
@@ -116,6 +116,8 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 ---
 
 ## 🧪 Testing the 20-Step Demo Journey
+
+For the implementation architecture, file-by-file study guide, and Mermaid flowcharts, see [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/PROJECT_STUDY.md`](docs/PROJECT_STUDY.md).
 
 Follow the complete step-by-step evaluation script in [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md):
 1. Open the landing page and switch language to **हिंदी**.

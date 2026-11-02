@@ -2,10 +2,12 @@
 
 **Product Name:** SAHAYAK  
 **Tagline:** Government Benefits, Made Understandable and Accessible to Everyone.  
-**System Classification:** Production-Ready AI GovTech / CivicTech Platform  
-**Target Jurisdictions:** Central Government of India, all 28 States, and all 8 Union Territories  
-**Version:** 2.0 (Production Release)  
+**System Classification:** Bilingual GovTech / CivicTech prototype with production-oriented boundaries  
+**Target Jurisdictions:** Central Government and Madhya Pradesh seeded coverage, with broader jurisdiction metadata  
+**Version:** 3.0 (Implementation Study)  
 **Date:** November 2026  
+
+> **Implementation note:** The implementation-accurate file map and flowcharts are maintained in [`ARCHITECTURE.md`](ARCHITECTURE.md) and [`PROJECT_STUDY.md`](PROJECT_STUDY.md). Eligibility remains deterministic; Gemini is optional and only assists with grounded conversational wording.
 
 ---
 
@@ -34,7 +36,7 @@ The platform addresses the four critical points of friction in public welfare di
                                               │ HTTPS / TLS 1.3
                                               ▼
                         ┌──────────────────────────────────────────┐
-                        │        NEXT.JS 15 (APP ROUTER)           │
+                         │        NEXT.JS 16 (APP ROUTER)           │
                         │                                          │
                         │ ┌──────────────────────────────────────┐ │
                         │ │  Global Notification Bar (Real-Time) │ │
@@ -50,10 +52,10 @@ The platform addresses the four critical points of friction in public welfare di
                ┌──────────────────────────────┼──────────────────────────────┐
                ▼                              ▼                              ▼
      [ Deterministic Engine ]       [ Grounded AI Assistant ]      [ Document Vault & Demo Vault ]
-     - Non-LLM Execution            - Google Gemini 2.0 Flash      - In-Browser Camera Scanner
+      - Non-LLM Execution            - Optional Gemini wording      - In-Browser Camera Scanner
      - Condition Evaluation         - Official Source Citations    - Synthetic DigiLocker (5 personas)
      - Explainable Outcomes         - Web Speech API (STT / TTS)   - Citizen Confirmation Draft Gate
-     - Missing Fact Identifiers     - Adaptive Chat Questions      - SHA-256 Checksums
+      - Missing Fact Identifiers     - Adaptive Chat Questions      - Metadata-only prototype storage
                │                              │                              │
                └──────────────────────────────┼──────────────────────────────┘
                                               │
@@ -104,7 +106,7 @@ Guests are treated with respect and privacy while safeguarding the integrity of 
 - Frontend displays an explanatory notice: *"Sign in to check your personalized eligibility."*
 
 ### 3.4 Conversational AI Assistant & Form Guidance (`/schemes/[id]/assistant`)
-- **Model:** Google Gemini API configured for natural-language query resolution and conversational assistance.
+- **Model:** Optional server-side Google Gemini API adapter for natural-language wording. It is not used for eligibility decisions, scheme facts, benefits, exclusions, or official links.
 - **Form Field Assistance:** Built-in guidance for historically confusing government form fields:
   - **Khasra / Survey Number:** Explained in simple terms with Bhu-Abhilekh portal references.
   - **Aadhaar Seeding / NPCI Mapping:** Distinct from simple bank account linkage; step-by-step instructions for DBT enabling.
@@ -115,7 +117,7 @@ Guests are treated with respect and privacy while safeguarding the integrity of 
 ### 3.5 Document Intelligence & Mock DigiLocker
 - **Camera Capture Modal:** WebRTC in-browser document scanner with real-time frame guide and perspective preview.
 - **Mock DigiLocker:** Synthetic demonstration records with 5 stable citizen personas (`DL-DEMO-1001` to `1005`), dummy CAPTCHA, and explicit citizen consent checklists.
-- **Citizen Draft Gate:** OCR and DigiLocker extractions are stored strictly as unverified drafts until the citizen explicitly reviews and confirms each extracted key-value fact.
+- **Citizen Draft Gate:** Document metadata and any provider-returned extraction are treated as unverified until the citizen explicitly reviews and confirms each fact; the prototype does not fabricate OCR facts.
 
 ### 3.6 Automated Official Data Ingestion Layer (`src/lib/ingestion/firecrawl.ts`)
 - **Engine:** Firecrawl web data acquisition SDK.
@@ -139,6 +141,6 @@ Guests are treated with respect and privacy while safeguarding the integrity of 
 ## 5. Verification & Test Suite
 
 The platform includes automated testing validating core business logic:
-- `npm test`: 9/9 automated unit tests verifying the deterministic rules engine, threshold edge cases, missing data handling, and rule verification guards.
+- `npm test`: 33 automated tests covering conversation grounding, farmer exclusions, rules, portal adapters, robots handling, source validation, and security invariants.
 - `npx tsc --noEmit`: 0 TypeScript errors across the complete codebase.
-- `npm run build`: Production Next.js 15 build completing cleanly with all static and dynamic routes compiled.
+- `npm run build`: Next.js 16 build completing with all static and dynamic routes compiled.
