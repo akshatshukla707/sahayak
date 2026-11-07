@@ -15,8 +15,6 @@
 
 # local data storage & logs
 /data/*.json
-/data/*.bak
-/data/*.tmp
 !/data/.gitkeep
 *.log
 npm-debug.log*
@@ -25,7 +23,6 @@ yarn-error.log*
 
 # local env files
 .env*.local
-.env*.local.tmp
 .env
 
 # vercel
